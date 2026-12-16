@@ -4,6 +4,7 @@ import ThemeToggle from "./ThemeToggle";
 const NAV = [
   { href: "/", label: "Accueil" },
   { href: "/import/", label: "Importer" },
+  { href: "/players/", label: "Joueurs" },
   { href: "/analysis/", label: "Analyse" },
 ];
 

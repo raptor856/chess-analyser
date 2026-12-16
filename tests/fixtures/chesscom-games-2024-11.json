@@ -1,0 +1,5 @@
+{"games":[
+ {"url":"https://www.chess.com/game/live/1","pgn":"[Event \"Live\"]\n[White \"Hikaru\"]\n[Black \"Opponent1\"]\n[Result \"1-0\"]\n\n1. e4 e5 1-0","time_control":"180","end_time":1730500000,"rated":true,"time_class":"blitz","white":{"rating":3300,"result":"win","username":"Hikaru"},"black":{"rating":2800,"result":"resigned","username":"Opponent1"},"eco":"C20"},
+ {"url":"https://www.chess.com/game/live/2","pgn":"[Event \"Live\"]\n[White \"Opponent2\"]\n[Black \"Hikaru\"]\n[Result \"0-1\"]\n\n1. d4 d5 0-1","time_control":"600","end_time":1730600000,"rated":true,"time_class":"rapid","white":{"rating":2000,"result":"checkmated","username":"Opponent2"},"black":{"rating":3300,"result":"win","username":"Hikaru"},"eco":"D00"},
+ {"url":"https://www.chess.com/game/live/3","pgn":"[Event \"Live\"]\n[White \"Hikaru\"]\n[Black \"Opponent3\"]\n[Result \"1/2-1/2\"]\n\n1. c4 c5 1/2-1/2","time_control":"180","end_time":1730700000,"rated":true,"time_class":"blitz","white":{"rating":3300,"result":"agreed","username":"Hikaru"},"black":{"rating":2700,"result":"agreed","username":"Opponent3"},"eco":"A10"}
+]}
