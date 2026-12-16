@@ -92,7 +92,7 @@ export default function ImportPage() {
   async function loadFenInEditor() {
     if (!fenResult?.fen) return;
     sessionStorage.setItem("uca-load-fen", fenResult.fen);
-    window.location.href = "/position/";
+    window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/position/`;
   }
 
   return (

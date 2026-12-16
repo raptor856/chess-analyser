@@ -87,6 +87,7 @@ export default function AnalysisPage() {
   const [liveLines, setLiveLines] = useState<LiveInfo[]>([]);
   const [liveBest, setLiveBest] = useState<string | null>(null);
   const [analyzingPos, setAnalyzingPos] = useState(false);
+  const [autoAnalyze, setAutoAnalyze] = useState(true);
   const [engineBusy, setEngineBusy] = useState(false);
   const [showPgnModal, setShowPgnModal] = useState(false);
   const [pgnInput, setPgnInput] = useState("");
@@ -213,14 +214,28 @@ export default function AnalysisPage() {
     }
   }, [depth, multiPV, movetime, stopLive, toast]);
 
-  // Analyse auto de la position courante (debounce) quand le coup n'a pas d'analyse stockée
+  // Analyse auto de la position courante (une seule fois par FEN, débounce)
+  const autoDoneRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (autoTimer.current) clearTimeout(autoTimer.current);
-    if (!currentFen || engineBusy || currentMove || abort) return;
-    autoTimer.current = setTimeout(() => { void runLiveAnalysis(currentFen); }, 350);
+    if (!autoAnalyze || !currentFen || currentMove || abort) return;
+    if (autoDoneRef.current.has(`${currentFen}|${depth}|${multiPV}`)) return;
+    autoTimer.current = setTimeout(() => {
+      if (engineBusy || analyzingPos) return;
+      autoDoneRef.current.add(`${currentFen}|${depth}|${multiPV}`);
+      void runLiveAnalysis(currentFen);
+    }, 350);
     return () => { if (autoTimer.current) clearTimeout(autoTimer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentFen, engineBusy, currentMove, abort]);
+  }, [currentFen, currentMove, abort, autoAnalyze, depth, multiPV]);
+
+  const [variantAutoplay, setVariantAutoplay] = useState(false);
+  useEffect(() => {
+    if (!variantAutoplay || !inVariant) return;
+    if (variantPly >= variantPath.length) { setVariantAutoplay(false); return; }
+    const t = setTimeout(() => setVariantPly((p) => Math.min(variantPath.length, p + 1)), 700);
+    return () => clearTimeout(t);
+  }, [variantAutoplay, inVariant, variantPly, variantPath.length]);
 
   // Lecture automatique
   useEffect(() => {
@@ -390,7 +405,8 @@ export default function AnalysisPage() {
       };
       setVariants((prev) => [...prev, node]);
       setActiveVariantId(id);
-      setVariantPly(1);
+      setVariantPly(0);
+      setVariantAutoplay(true);
     } catch { /* coup illégal */ }
   }
 
@@ -481,6 +497,8 @@ export default function AnalysisPage() {
           {abort && <Button variant="destructive" onClick={cancelAnalysis}>Annuler</Button>}
           <Button variant="secondary" onClick={() => currentFen && void runLiveAnalysis(currentFen)} disabled={!currentFen || analyzingPos || !!abort} data-testid="analyze-position">Analyser la position</Button>
           <Button variant="secondary" onClick={analyzeBatch} disabled={!!abort || games.length === 0}>Analyse en lot</Button>
+          <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={autoAnalyze} onChange={(e) => setAutoAnalyze(e.target.checked)} /> Auto</label>
+          {depth > 18 && <span className="text-xs text-[var(--imprecision)]" title="Stockfish WASM mono-thread : une analyse complète à cette profondeur peut être très longue.">Profondeur élevée : analyse longue</span>}
           <Button variant="secondary" onClick={downloadPgn} disabled={!analysis}><Download size={14} /> PGN</Button>
           <Button variant="secondary" size="sm" onClick={() => setShowPgnModal(true)}><Upload size={14} /> Charger PGN</Button>
           <select aria-label="Notation" value={lang} onChange={(e) => setLang(e.target.value as NotationLang)} className="rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1 text-xs">
@@ -716,7 +734,7 @@ export default function AnalysisPage() {
                   <Button size="sm" variant="ghost" onClick={() => { setVariants([]); exitVariant(); }}>Tout effacer</Button>
                 </div>
                 <VariantTree variants={variants} activeId={activeVariantId} lang={lang}
-                  onSelect={(v) => { setActiveVariantId(v.id); setVariantPly(1); }} />
+                  onSelect={(v) => { setActiveVariantId(v.id); setVariantPly(0); setVariantAutoplay(true); }} />
               </div>
             )}
           </aside>

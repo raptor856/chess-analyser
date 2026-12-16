@@ -327,7 +327,7 @@ function FavoritesTab({ games, favorites, positions, onRefresh }: { games: Store
               <div className="mono text-xs text-[var(--fg2)]">{p.fen}</div>
             </div>
             <div className="flex gap-1">
-              <Button size="sm" variant="secondary" onClick={() => { sessionStorage.setItem("uca-load-fen", p.fen); window.location.href = "/position/"; }}>Ouvrir</Button>
+              <Button size="sm" variant="secondary" onClick={() => { sessionStorage.setItem("uca-load-fen", p.fen); window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/position/`; }}>Ouvrir</Button>
               <Button size="sm" variant="ghost" onClick={async () => { if (p.id) { await db.positions.delete(p.id); onRefresh(); } }}><Trash2 size={12} /></Button>
             </div>
           </div>
@@ -590,7 +590,7 @@ function ExercisesTab({ analyzed, onSaved }: { analyzed: StoredGame[]; onSaved: 
                 <div>{e.label}</div>
                 <div className="mono text-xs text-[var(--fg2)]">{e.fen}</div>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => { sessionStorage.setItem("uca-load-fen", e.fen); window.location.href = "/position/"; }}>Analyser</Button>
+              <Button size="sm" variant="secondary" onClick={() => { sessionStorage.setItem("uca-load-fen", e.fen); window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/position/`; }}>Analyser</Button>
             </div>
           ))}
         </div>
