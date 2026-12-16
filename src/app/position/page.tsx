@@ -12,6 +12,7 @@ import { pvToSan } from "@/lib/analysis/motifs/utils";
 import { classifyMove, CATEGORY_LABELS } from "@/lib/analysis/classify";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
+import NumberField from "@/components/NumberField";
 import { moveArrow, type Arrow } from "@/components/Chessboard";
 import AppShell from "@/components/AppShell";
 import { useToast } from "@/components/Toast";
@@ -296,11 +297,11 @@ export default function PositionPage() {
               </label>
             )}
             <label className="flex flex-wrap items-center gap-2 text-xs">Profondeur
-              <input type="number" min={1} max={60} value={depth} onChange={(e) => setDepth(clampDepth(Number(e.target.value)))} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+              <NumberField ariaLabel="Profondeur position" min={10} max={60} value={depth} onChange={(v) => v !== null && setDepth(v)} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
               MultiPV
-              <input type="number" min={1} max={10} value={multiPV} onChange={(e) => setMultiPV(Math.max(1, Math.min(10, Math.round(Number(e.target.value) || 1))))} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+              <NumberField ariaLabel="MultiPV position" min={1} max={10} value={multiPV} onChange={(v) => v !== null && setMultiPV(v)} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
               Temps max (ms)
-              <input type="number" min={100} placeholder="—" value={movetime ?? ""} onChange={(e) => setMovetime(e.target.value ? Number(e.target.value) : null)} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+              <NumberField ariaLabel="Temps max position" min={100} max={3600000} allowEmpty placeholder="—" value={movetime} onChange={(v) => setMovetime(v)} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
             </label>
             {status && <p className="text-sm" data-testid="status">{status}</p>}
 
@@ -405,4 +406,3 @@ function compressRow(row: string[]): string {
   return out;
 }
 
-function clampDepth(v: number): number { return Number.isFinite(v) ? Math.max(1, Math.min(60, Math.round(v))) : 12; }

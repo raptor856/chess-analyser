@@ -23,6 +23,7 @@ import { parsePgnText, exportAnnotatedPgn } from "@/lib/import/pgn";
 import { loadSettings } from "@/lib/settings";
 import { pvToSan } from "@/lib/analysis/motifs/utils";
 import { Button } from "@/components/ui/button";
+import NumberField from "@/components/NumberField";
 import MoveIcon, { categoryStyle } from "@/components/MoveIcon";
 import { moveArrow, type Arrow } from "@/components/Chessboard";
 import AppShell from "@/components/AppShell";
@@ -514,13 +515,13 @@ export default function AnalysisPage() {
             {games.map((g) => <option key={g.id} value={g.id}>{g.white ?? "?"} vs {g.black ?? "?"} ({g.result ?? "*"}){g.analysis ? " ✓" : ""}</option>)}
           </select>
           <label className="flex items-center gap-1 text-xs">Prof.
-            <input aria-label="Profondeur" type="number" min={1} max={60} value={depth} onChange={(e) => setDepth(clampDepth(Number(e.target.value)))} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+            <NumberField ariaLabel="Profondeur" min={10} max={60} value={depth} onChange={(v) => v !== null && setDepth(v)} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
           </label>
           <label className="flex items-center gap-1 text-xs">MultiPV
-            <input type="number" min={1} max={10} value={multiPV} onChange={(e) => setMultiPV(Math.max(1, Math.min(10, Math.round(Number(e.target.value) || 1))))} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+            <NumberField ariaLabel="MultiPV" min={1} max={10} value={multiPV} onChange={(v) => v !== null && setMultiPV(v)} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
           </label>
           <label className="flex items-center gap-1 text-xs" title="Limite de temps par position (ms). Prioritaire sur la profondeur quand atteinte.">Temps max/pos (ms)
-            <input aria-label="Temps max par position" type="number" min={100} step={100} placeholder="—" value={movetime ?? ""} onChange={(e) => setMovetime(e.target.value ? Number(e.target.value) : null)} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+            <NumberField ariaLabel="Temps max par position" min={100} max={3600000} allowEmpty placeholder="—" value={movetime} onChange={(v) => setMovetime(v)} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
           </label>
           <Button onClick={runGameAnalysis} disabled={!game || !!abort} data-testid="analyze-game">Analyser la partie</Button>
           {abort && <Button variant="destructive" onClick={cancelAnalysis}>Annuler</Button>}
@@ -862,4 +863,3 @@ function VariantTree({ variants, activeId, onSelect, lang }: { variants: Variant
   return <div className="max-h-40 overflow-y-auto">{render(null, 0)}</div>;
 }
 
-function clampDepth(v: number): number { return Number.isFinite(v) ? Math.max(1, Math.min(60, Math.round(v))) : 12; }
