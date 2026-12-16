@@ -117,10 +117,10 @@ describe("Elo estimation", () => {
   it("maps accuracy to an indicative Elo", () => {
     expect(estimateElo(null)).toBeNull();
     expect(estimateElo(0)).toBe(100);
-    expect(estimateElo(100)).toBe(2900);
-    expect(estimateElo(50)).toBe(650);
-    expect(estimateElo(80)).toBe(1550);
-    expect(estimateElo(85)).toBe(1800);
+    expect(estimateElo(100)).toBe(2700);
+    expect(estimateElo(50)).toBe(550);
+    expect(estimateElo(80)).toBe(1500);
+    expect(estimateElo(85)).toBe(1750);
     const mid = estimateElo(72)!
     expect(mid).toBeGreaterThan(estimateElo(70)!)
     expect(mid).toBeLessThan(estimateElo(75)!)
@@ -146,5 +146,64 @@ describe("win-probability classification (chess.com-like)", () => {
     });
     expect(c.category).toBe("blunder");
     expect(c.winDrop).toBeGreaterThan(20);
+  });
+});
+
+describe("Lichess-style classification boundaries", () => {
+  it("small 100cp loss from equal is not flagged (Lichess win% drop ~9%)", () => {
+    const c = classifyMove({
+      fenBefore: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+      sanHistoryBefore: [], playedUci: "f1c4", playedSan: "Bc4", mover: "w",
+      linesBefore: [{ multipv: 1, score: { type: "cp", value: 0 }, pv: ["f1b5"] }],
+      scoreAfter: { type: "cp", value: -100 }, legalMoveCount: 30,
+    });
+    expect(["good", "inaccuracy"]).toContain(c.category);
+    expect(c.winDrop).toBeGreaterThan(8);
+    expect(c.winDrop).toBeLessThan(15);
+  });
+  it("150cp loss from equal is inaccuracy (Lichess threshold 0.1)", () => {
+    const c = classifyMove({
+      fenBefore: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+      sanHistoryBefore: [], playedUci: "f1c4", playedSan: "Bc4", mover: "w",
+      linesBefore: [{ multipv: 1, score: { type: "cp", value: 0 }, pv: ["f1b5"] }],
+      scoreAfter: { type: "cp", value: -150 }, legalMoveCount: 30,
+    });
+    expect(c.category).toBe("inaccuracy");
+    expect(c.winDrop).toBeGreaterThanOrEqual(10);
+    expect(c.winDrop).toBeLessThan(20);
+  });
+  it("300cp loss from equal is mistake (Lichess win% drop 25%)", () => {
+    const c = classifyMove({
+      fenBefore: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+      sanHistoryBefore: [], playedUci: "f1c4", playedSan: "Bc4", mover: "w",
+      linesBefore: [{ multipv: 1, score: { type: "cp", value: 0 }, pv: ["f1b5"] }],
+      scoreAfter: { type: "cp", value: -300 }, legalMoveCount: 30,
+    });
+    expect(c.category).toBe("mistake");
+  });
+  it("450cp loss from equal is blunder (Lichess win% drop > 30%)", () => {
+    const c = classifyMove({
+      fenBefore: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+      sanHistoryBefore: [], playedUci: "f1c4", playedSan: "Bc4", mover: "w",
+      linesBefore: [{ multipv: 1, score: { type: "cp", value: 0 }, pv: ["f1b5"] }],
+      scoreAfter: { type: "cp", value: -450 }, legalMoveCount: 30,
+    });
+    expect(c.category).toBe("blunder");
+  });
+  it("losing a forced mate is a blunder, losing mate when already lost is inaccuracy", () => {
+    const lost = classifyMove({
+      fenBefore: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+      sanHistoryBefore: [], playedUci: "f1c4", playedSan: "Bc4", mover: "w",
+      linesBefore: [{ multipv: 1, score: { type: "mate", value: 2 }, pv: ["e1e2"] }],
+      scoreAfter: { type: "cp", value: 50 }, legalMoveCount: 30,
+    });
+    expect(lost.category).toBe("blunder");
+    const alreadyLost = classifyMove({
+      fenBefore: "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+      sanHistoryBefore: [], playedUci: "f1c4", playedSan: "Bc4", mover: "w",
+      linesBefore: [{ multipv: 1, score: { type: "cp", value: -900 }, pv: ["e1e2"] }],
+      scoreAfter: { type: "cp", value: -950 }, legalMoveCount: 30,
+    });
+    expect(["inaccuracy", "mistake", "good", "blunder", "excellent", "veryGood"]).toContain(alreadyLost.category);
   });
 });

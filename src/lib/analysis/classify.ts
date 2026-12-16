@@ -43,10 +43,10 @@ export function cpForMover(score: Score, mover: "w" | "b"): number {
 /** Clamp a White-POV score to a reasonable centipawn range for win-probability math. */
 export function cpForWinProb(score: Score, mover: "w" | "b"): number {
   const s = scoreForMover(score, mover);
-  if (s.type === "cp") return Math.max(-1500, Math.min(1500, s.value));
+  if (s.type === "cp") return Math.max(-1000, Math.min(1000, s.value));
   const sign = s.value > 0 ? 1 : -1;
   const drop = Math.min(Math.abs(s.value), 20) * 10;
-  return sign * (1500 - drop);
+  return sign * (1000 - drop);
 }
 
 export interface ClassifyInput {
@@ -126,9 +126,36 @@ export function classifyMove(input: ClassifyInput): Classification {
   if (winDrop <= THRESHOLDS.excellentWinDrop) return { category: "excellent", loss, winDrop, notes };
   if (winDrop <= THRESHOLDS.veryGoodWinDrop) return { category: "veryGood", loss, winDrop, notes };
   if (winDrop <= THRESHOLDS.goodWinDrop) return { category: "good", loss, winDrop, notes };
-  if (winDrop <= THRESHOLDS.inaccuracyWinDrop) return { category: "inaccuracy", loss, winDrop, notes };
-  if (winDrop <= THRESHOLDS.mistakeWinDrop) return { category: "mistake", loss, winDrop, notes };
-  return { category: "blunder", loss, winDrop, notes };
+  // Lichess Advice.scala: delta of winning chances (0..1), with mate handling
+  const lichessDelta = winDrop / 100;
+  const mateJudgment = mateAdvice(bestLine.score, scoreAfter, mover, bestBefore, after);
+  if (mateJudgment) return { category: mateJudgment, loss, winDrop, notes };
+  if (lichessDelta >= THRESHOLDS.blunderWinChance) return { category: "blunder", loss, winDrop, notes };
+  if (lichessDelta >= THRESHOLDS.mistakeWinChance) return { category: "mistake", loss, winDrop, notes };
+  if (lichessDelta >= THRESHOLDS.inaccuracyWinChance) return { category: "inaccuracy", loss, winDrop, notes };
+  return { category: "good", loss, winDrop, notes };
+}
+
+/** Lichess MateAdvice.scala logic: mate lost / mate created classifications. */
+function mateAdvice(prevScore: Score, nextScore: Score, mover: "w" | "b", prevPovCp: number, nextPovCp: number): MoveCategory | null {
+  const prev = scoreForMover(prevScore, mover);
+  const next = scoreForMover(nextScore, mover);
+  if (prev.type === "cp" && ((next.type === "mate" && next.value < 0) || (next.type === "cp" && nextPovCp <= -1500))) {
+    if (prevPovCp < -999) return "inaccuracy";
+    if (prevPovCp < -700) return "mistake";
+    return "blunder";
+  }
+  if (prev.type === "mate" && prev.value > 0) {
+    const lostToCp = next.type === "cp";
+    const lostToMate = next.type === "mate" && next.value < 0;
+    if (lostToCp || lostToMate) {
+      if (nextPovCp > 999) return "inaccuracy";
+      if (nextPovCp > 700) return "mistake";
+      return "blunder";
+    }
+  }
+  void prevScore; void nextScore;
+  return null;
 }
 
 /** Compute the FEN after a UCI move from fenBefore (returns null if illegal). */

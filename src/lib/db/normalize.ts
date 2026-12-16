@@ -53,8 +53,8 @@ export function normalizeAnalysis(a: Partial<GameAnalysis> | undefined | null): 
     blackSummary,
     whiteAccuracy: a.whiteAccuracy ?? null,
     blackAccuracy: a.blackAccuracy ?? null,
-    whiteElo: a.whiteElo ?? estimateElo(a.whiteAccuracy ?? null),
-    blackElo: a.blackElo ?? estimateElo(a.blackAccuracy ?? null),
+    whiteElo: a.whiteElo ?? estimateElo(a.whiteAccuracy ?? null, moves.filter((m) => m.color === "w").length),
+    blackElo: a.blackElo ?? estimateElo(a.blackAccuracy ?? null, moves.filter((m) => m.color === "b").length),
     params: a.params ?? {},
   };
 }

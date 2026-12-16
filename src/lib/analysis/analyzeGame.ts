@@ -3,7 +3,7 @@ import type { Engine } from "@/lib/engine/worker";
 import { getCached, setCached } from "@/lib/engine/cache";
 import type { EngineLine, Score } from "@/lib/engine/uci";
 import { classifyMove, cpForWinProb, type MoveCategory } from "./classify";
-import { moveAccuracyFromEvals } from "./accuracy";
+import { gameAccuracyFromWinPercents, moveAccuracyFromEvals, winPercentFromCp } from "./accuracy";
 import { explainMove, type Explanation } from "./explain";
 import { estimateElo } from "./elo";
 
@@ -225,18 +225,21 @@ function buildAnalysis(pgn: string, positions: PositionAnalysis[], opts: Analyze
     sanHistory.push(m.san);
   }
 
-  const avgAcc = (color: "w" | "b") => {
-    const arr = moves.filter((m) => m.color === color).map((m) => m.accuracy);
-    return arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null;
-  };
-  const whiteAccuracy = avgAcc("w");
-  const blackAccuracy = avgAcc("b");
+  // Lichess-style game accuracy from the White-POV win% series (one value per position).
+  const winPercents: number[] = positions.map((pos) => {
+    const line = pos.lines.find((l) => l.multipv === 1) ?? pos.lines[0];
+    const sc: Score = line?.score ?? { type: "cp", value: 0 };
+    const cp = sc.type === "cp" ? Math.max(-1000, Math.min(1000, sc.value)) : sc.value > 0 ? 1000 : -1000;
+    return winPercentFromCp(cp);
+  });
+  const firstMoveColor = history[0]?.color ?? "w";
+  const { white: whiteAccuracy, black: blackAccuracy } = gameAccuracyFromWinPercents(winPercents, firstMoveColor === "w");
   return {
     moves,
     whiteAccuracy,
     blackAccuracy,
-    whiteElo: estimateElo(whiteAccuracy),
-    blackElo: estimateElo(blackAccuracy),
+    whiteElo: estimateElo(whiteAccuracy, moves.filter((m) => m.color === "w").length),
+    blackElo: estimateElo(blackAccuracy, moves.filter((m) => m.color === "b").length),
     whiteSummary,
     blackSummary,
     params: opts,

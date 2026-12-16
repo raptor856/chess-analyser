@@ -1,6 +1,13 @@
 /** Configuration unique des seuils de classification et d'accuracy (voir docs/classification.md). */
 export const THRESHOLDS = {
-  /** Perte maximale (points de pourcentage de probabilité de victoire) pour "meilleur coup" */
+  /**
+   * Seuils Lichess (Advice.scala) : delta de "winning chances" (0..1, = win% / 100)
+   * entre l'éval avant et après le coup, pour le joueur qui a joué.
+   */
+  inaccuracyWinChance: 0.1,
+  mistakeWinChance: 0.2,
+  blunderWinChance: 0.3,
+  /** Perte maximale (points de %) pour "meilleur coup" */
   bestWinDrop: 0.2,
   /** Perte max (%) pour "excellent" */
   excellentWinDrop: 2,
@@ -8,13 +15,7 @@ export const THRESHOLDS = {
   veryGoodWinDrop: 4.5,
   /** Perte max (%) pour "bon" (au-delà : imprécision) */
   goodWinDrop: 8,
-  /** Perte max (%) pour "imprécision" (au-delà : erreur) */
-  inaccuracyWinDrop: 14,
-  /** Perte max (%) pour "erreur" (au-delà : grosse erreur) */
-  mistakeWinDrop: 22,
-  /** Perte min (%) pour "grosse erreur" */
-  blunderWinDrop: 22,
-  /** Perte max (cp) d'un coup brillant (en plus d'un sacrifice réel prouvé) */
+  /** Perte max (%) d'un coup brillant (en plus d'un sacrifice réel prouvé) */
   brilliantMaxWinDrop: 2,
   /** Matériel sacrifié minimal (centipions) pour un coup brillant */
   brilliantMinSacrifice: 150,
