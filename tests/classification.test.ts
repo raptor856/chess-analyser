@@ -3,6 +3,7 @@ import { Chess } from "chess.js";
 import { classifyMove, cpForMover, scoreToCpForLoss, fenAfter } from "@/lib/analysis/classify";
 import { moveAccuracy, playerAccuracy, winPercentFromCp, moveAccuracyFromEvals } from "@/lib/analysis/accuracy";
 import { seeGain } from "@/lib/analysis/see";
+import { estimateElo } from "@/lib/analysis/elo";
 
 describe("score normalization helpers", () => {
   it("converts scores to mover POV and handles mates", () => {
@@ -109,5 +110,41 @@ describe("accuracy", () => {
     expect(winPercentFromCp(500)).toBeGreaterThan(winPercentFromCp(100));
     expect(playerAccuracy([])).toBeNull();
     expect(playerAccuracy([0, 0])).toBeGreaterThan(99.9);
+  });
+});
+
+describe("Elo estimation", () => {
+  it("maps accuracy to an indicative Elo", () => {
+    expect(estimateElo(null)).toBeNull();
+    expect(estimateElo(0)).toBe(100);
+    expect(estimateElo(100)).toBe(2900);
+    expect(estimateElo(50)).toBe(650);
+    expect(estimateElo(80)).toBe(1550);
+    expect(estimateElo(85)).toBe(1800);
+    const mid = estimateElo(72)!
+    expect(mid).toBeGreaterThan(estimateElo(70)!)
+    expect(mid).toBeLessThan(estimateElo(75)!)
+  });
+});
+
+describe("win-probability classification (chess.com-like)", () => {
+  it("does not call tiny cp losses blunders", () => {
+    const c = classifyMove({
+      fenBefore: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+      sanHistoryBefore: ["e4"], playedUci: "e7e5", playedSan: "e5", mover: "b",
+      linesBefore: [{ multipv: 1, score: { type: "cp", value: -30 }, pv: ["e7e5"] }],
+      scoreAfter: { type: "cp", value: -60 }, legalMoveCount: 20,
+    });
+    expect(["best", "excellent", "veryGood", "good", "book"]).toContain(c.category);
+  });
+  it("classifies a real blunder using win-probability drop", () => {
+    const c = classifyMove({
+      fenBefore: "rnbqkbnr/pppp1ppp/8/4p2Q/8/8/PPPP1PPP/RNB1KBNR w KQkq - 0 1",
+      sanHistoryBefore: ["e4", "e5"], playedUci: "h5f7", playedSan: "Qxf7", mover: "w",
+      linesBefore: [{ multipv: 1, score: { type: "cp", value: 0 }, pv: ["b1c3"] }],
+      scoreAfter: { type: "cp", value: -800 }, legalMoveCount: 20,
+    });
+    expect(c.category).toBe("blunder");
+    expect(c.winDrop).toBeGreaterThan(20);
   });
 });

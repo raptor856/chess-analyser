@@ -9,6 +9,7 @@ import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame, type TrainingRecord } from "@/lib/db";
 import { computePlayerStats, type AnalyzedGameRecord } from "@/lib/stats/analyzeStats";
 import { CATEGORY_LABELS, type MoveCategory } from "@/lib/analysis/classify";
+import { estimateElo } from "@/lib/analysis/elo";
 import { categoryStyle } from "@/components/MoveIcon";
 import AppShell from "@/components/AppShell";
 
@@ -62,6 +63,7 @@ export default function ReportPage() {
                   <Stat label="Parties analysées" value={stats.games} />
                   <Stat label="Victoires / Nulles / Défaites" value={`${stats.wins} / ${stats.draws} / ${stats.losses}`} />
                   <Stat label="Précision moyenne" value={stats.avgAccuracy !== null ? `${stats.avgAccuracy.toFixed(1)} %` : "—"} />
+                  <Stat label="Elo estimé" value={estimateElo(stats.avgAccuracy) ?? "—"} />
                   <Stat label="Taux de victoire" value={stats.winRate !== null ? `${(stats.winRate * 100).toFixed(1)} %` : "—"} />
                   <Stat label="Grosses erreurs" value={stats.categories.blunder} />
                   <Stat label="Erreurs" value={stats.categories.mistake} />

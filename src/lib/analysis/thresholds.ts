@@ -1,30 +1,39 @@
 /** Configuration unique des seuils de classification et d'accuracy (voir docs/classification.md). */
 export const THRESHOLDS = {
-  /** Perte maximale (cp) pour "meilleur coup" si le coup joué est le coup du moteur */
-  best: 0,
-  /** Perte max (cp) pour "excellent" */
-  excellent: 15,
-  /** Perte max (cp) pour "très bon" */
-  veryGood: 40,
-  /** Perte max (cp) pour "bon" */
-  good: 80,
-  /** Perte max (cp) pour "imprécision" (au-delà : erreur) */
-  inaccuracy: 150,
-  /** Perte max (cp) pour "erreur" (au-delà : grosse erreur) */
-  mistake: 300,
-  /** Perte min (cp) pour "grosse erreur" (alias explicite) */
-  blunder: 300,
-  /** Perte max (cp) d'un coup brillant */
-  brilliantMaxLoss: 20,
+  /** Perte maximale (points de pourcentage de probabilité de victoire) pour "meilleur coup" */
+  bestWinDrop: 0.2,
+  /** Perte max (%) pour "excellent" */
+  excellentWinDrop: 2,
+  /** Perte max (%) pour "très bon" */
+  veryGoodWinDrop: 4.5,
+  /** Perte max (%) pour "bon" (au-delà : imprécision) */
+  goodWinDrop: 8,
+  /** Perte max (%) pour "imprécision" (au-delà : erreur) */
+  inaccuracyWinDrop: 14,
+  /** Perte max (%) pour "erreur" (au-delà : grosse erreur) */
+  mistakeWinDrop: 22,
+  /** Perte min (%) pour "grosse erreur" */
+  blunderWinDrop: 22,
+  /** Perte max (cp) d'un coup brillant (en plus d'un sacrifice réel prouvé) */
+  brilliantMaxWinDrop: 2,
   /** Matériel sacrifié minimal (centipions) pour un coup brillant */
   brilliantMinSacrifice: 150,
   /** Évaluation minimale du camp qui joue après un coup brillant (cp) */
   brilliantMinEval: 50,
-  /** Écart minimal (cp) entre meilleur et 2e meilleur coup pour "coup unique" */
+  /** Écart minimal (cp) entre meilleur et 2e meilleur coup pour "coup unique" (Great) */
   uniqueGap: 100,
-  /** Perte maximale (cp) pour que le meilleur coup soit considéré comme "seul coup qui ne perd pas" */
+  /** Évaluation minimale (cp) du camp qui joue pour qualifier un coup unique */
+  uniqueMinEval: 0,
+  /** Anciens seuils cp conservés pour compatibilité (non utilisés par classify.ts) */
+  best: 0,
+  excellent: 15,
+  veryGood: 40,
+  good: 80,
+  inaccuracy: 150,
+  mistake: 300,
+  blunder: 300,
+  brilliantMaxLoss: 20,
   uniqueMaxLoss: 50,
-  /** Alias conservé pour la compatibilité de la formule d'accuracy simplifiée */
   accuracyK: 200,
 } as const;
 

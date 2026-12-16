@@ -1,35 +1,51 @@
-# Classification des coups et précision
+# Classification des coups, précision et Elo estimé
 
-Les évaluations proviennent uniquement de Stockfish, normalisées du point de vue des Blancs puis
-ramenées du point de vue du joueur qui a joué. Les pertes sont calculées en centipawns :
+Les évaluations proviennent uniquement de Stockfish (POV Blancs, ramenées au joueur au trait).
 
-`perte = max(0, eval_avant_meilleur_coup (POV joueur) - eval_après_coup_joué (POV joueur))`
+## Perte en probabilité de victoire
 
-Les mats sont convertis en centipawns fictifs `±(10000 - n)` uniquement pour ordonner les pertes.
-Les seuils sont définis dans `src/lib/analysis/thresholds.ts`.
+Chaque évaluation (cp, POV joueur au trait) est convertie en probabilité de victoire :
+
+`win%(cp) = 50 + 50 * (2 / (1 + exp(-0.00368208 * cp)) - 1)`
+
+Les mats sont convertis en ±1500 cp (dégressif avec la distance). La perte d'un coup est la chute
+en points de pourcentage : `winDrop = max(0, win%(avant, meilleur coup) - win%(après, coup joué))`.
+Cette approche évite de surclasser en « grosse erreur » des petits écarts en cp quand la position
+est déjà décidée (comme le font les interfaces d'analyse modernes).
+
+## Seuils (`src/lib/analysis/thresholds.ts`)
 
 | Catégorie | Critère |
 |---|---|
-| Coup forcé | un seul coup légal dans la position |
-| Théorie | coup présent dans la base ECO (lichess-org/chess-openings) et perte ≤ 80 cp |
-| Coup brillant | perte ≤ 20 cp, sacrifice réel ≥ 150 cp (SEE après le coup pour l'adversaire), évaluation du joueur ≥ +50 cp |
-| Coup unique | coup joué = meilleur coup (perte 0), écart ≥ 100 cp avec le 2e meilleur coup MultiPV, éval ≥ -50 cp |
-| Meilleur coup | coup joué = 1er coup de la PV du moteur ou perte = 0 |
-| Excellent coup | perte ≤ 15 cp |
-| Très bon coup | perte ≤ 40 cp |
-| Bon coup | perte ≤ 80 cp |
-| Imprécision | perte ≤ 150 cp |
-| Erreur | perte ≤ 300 cp |
-| Grosse erreur | perte > 300 cp |
+| Coup forcé | un seul coup légal |
+| Théorie | coup dans la base ECO et winDrop ≤ 8 % |
+| Coup brillant | sacrifice réel ≥ 150 cp (SEE), winDrop ≤ 2 %, évaluation ≥ +50 cp |
+| Coup unique | joué = meilleur coup, écart ≥ 100 cp avec le 2e meilleur coup (MultiPV 2) et éval ≥ 0 |
+| Meilleur coup | joué = 1er coup de la PV ou winDrop ≤ 0,2 % |
+| Excellent coup | winDrop ≤ 2 % |
+| Très bon coup | winDrop ≤ 4,5 % |
+| Bon coup | winDrop ≤ 8 % |
+| Imprécision | winDrop ≤ 14 % |
+| Erreur | winDrop ≤ 22 % |
+| Grosse erreur | winDrop > 22 % |
 
 ## Précision
 
-Formule propre au projet, inspirée des métriques ouvertes basées sur la probabilité de victoire (elle ne prétend pas reproduire celle de Chess.com) :
-
-- probabilité de victoire à partir d'une évaluation en centipawns (POV du joueur au trait) :
-  `winP(cp) = 1 / (1 + exp(-0.00368208 * cp))` puis `win% = 100 * winP`
-- par coup : `accuracy = 103.1668100711649 * exp(-0.043544153754487161 * drop) - 3.166924740191411`
-  avec `drop = max(0, win%_avant(cp après meilleur coup) - win%_après(cp du coup joué))`, bornée à [0, 100]
+- Probabilité de victoire ci-dessus ;
+- par coup : `accuracy = clamp(103.1668100711649 * exp(-0.043544153754487161 * winDrop) - 3.166924740191411, 0, 100)`
 - par joueur : moyenne arithmétique des accuracies de ses coups.
 
-Les pertes de mat sont converties en ±1500 cp (dégressif avec la distance) pour le calcul.
+C'est une formule propre au projet (inspirée des métriques ouvertes), pas une copie de Chess.com.
+
+## Elo estimé
+
+`src/lib/analysis/elo.ts` : table interpolée précision moyenne → Elo indicatif
+(50 % ≈ 650, 70 % ≈ 1200, 80 % ≈ 1550, 85 % ≈ 1800, 90 % ≈ 2100, 100 % ≈ 2900).
+Estimation grossière, dépendante de la qualité/du nombre de coups analysés et de la profondeur —
+elle ne remplace pas le classement réel du joueur.
+
+## Modes d'analyse
+
+L'analyse complète d'une partie à profondeur 25 utilise un pool de workers Stockfish (parallèle) et,
+sans limite de temps explicite, un budget `movetime` par position pour viser ≈ 40 s au total
+(`budgetMovetime`). Le bouton « +1 profondeur » relance à profondeur+1 en réutilisant le cache.

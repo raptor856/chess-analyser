@@ -708,6 +708,7 @@ export default function AnalysisPage() {
                     <div key={side.label}>
                       <div className="font-semibold">{side.label} {side.name ? `(${side.name})` : ""}</div>
                       <div className="mono">Précision : {side.acc !== null ? `${side.acc.toFixed(1)} %` : "—"}</div>
+                      <div className="mono">Elo estimé : {(side.label === "Blancs" ? analysis.whiteElo : analysis.blackElo) ?? "—"}</div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {summaryCounts(side.sum).map((k) => (
                           <span key={k} title={CATEGORY_LABELS[k]} className="rounded px-0.5 font-bold" style={{ color: categoryStyle(k).color }}>
@@ -848,7 +849,9 @@ export default function AnalysisPage() {
               <h2 className="mb-2 text-sm font-semibold">Résumé de la partie</h2>
               <div className="flex flex-col gap-1 text-xs">
                 <div className="flex justify-between"><span>Précision Blancs</span><strong>{analysis.whiteAccuracy?.toFixed(1) ?? "—"} %</strong></div>
+                <div className="flex justify-between"><span>Elo estimé Blancs</span><strong>{analysis.whiteElo ?? "—"}</strong></div>
                 <div className="flex justify-between"><span>Précision Noirs</span><strong>{analysis.blackAccuracy?.toFixed(1) ?? "—"} %</strong></div>
+                <div className="flex justify-between"><span>Elo estimé Noirs</span><strong>{analysis.blackElo ?? "—"}</strong></div>
                 {(["blunder", "mistake", "inaccuracy", "brilliant", "unique", "best"] as MoveCategory[]).map((k) => (
                   <div key={k} className="flex justify-between">
                     <span>{CATEGORY_LABELS[k]}</span>

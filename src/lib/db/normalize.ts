@@ -1,5 +1,6 @@
 import type { StoredGame } from "./index";
 import type { GameAnalysis, MoveAnalysis } from "@/lib/analysis/analyzeGame";
+import { estimateElo } from "@/lib/analysis/elo";
 import type { MoveCategory } from "@/lib/analysis/classify";
 
 const CATEGORY_KEYS: MoveCategory[] = [
@@ -52,6 +53,8 @@ export function normalizeAnalysis(a: Partial<GameAnalysis> | undefined | null): 
     blackSummary,
     whiteAccuracy: a.whiteAccuracy ?? null,
     blackAccuracy: a.blackAccuracy ?? null,
+    whiteElo: a.whiteElo ?? estimateElo(a.whiteAccuracy ?? null),
+    blackElo: a.blackElo ?? estimateElo(a.blackAccuracy ?? null),
     params: a.params ?? {},
   };
 }

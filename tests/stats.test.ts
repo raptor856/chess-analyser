@@ -12,7 +12,7 @@ function mkMove(ply: number, color: "w" | "b", san: string, category: MoveAnalys
 }
 
 function rec(id: number, white: string, black: string, result: string, moves: MoveAnalysis[], wa: number, ba: number): AnalyzedGameRecord {
-  const analysis: GameAnalysis = { moves, whiteAccuracy: wa, blackAccuracy: ba, whiteSummary: {} as never, blackSummary: {} as never, params: {} };
+  const analysis: GameAnalysis = { moves, whiteAccuracy: wa, blackAccuracy: ba, whiteSummary: {} as never, blackSummary: {} as never, whiteElo: null, blackElo: null, params: {} };
   return { id, pgn: "", white, black, result, date: "2024-11-01", analysis };
 }
 

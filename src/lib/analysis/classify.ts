@@ -1,6 +1,7 @@
 import { THRESHOLDS } from "./thresholds";
 import { seeGain, seeMove } from "./see";
 import { isBookPosition } from "./book";
+import { winPercentFromCp } from "./accuracy";
 import { Chess } from "chess.js";
 import type { Score } from "@/lib/engine/uci";
 
@@ -26,7 +27,6 @@ export const CATEGORY_LABELS: Record<MoveCategory, string> = {
 /** Convert a White-POV score to a centipawn number for loss computations. */
 export function scoreToCpForLoss(score: Score): number {
   if (score.type === "cp") return score.value;
-  // Mate: ±(10000 - ply) keeps ordering and makes any non-mate move a huge loss
   const sign = score.value > 0 ? 1 : -1;
   return sign * (10000 - Math.min(Math.abs(score.value), 50));
 }
@@ -44,7 +44,6 @@ export function cpForMover(score: Score, mover: "w" | "b"): number {
 export function cpForWinProb(score: Score, mover: "w" | "b"): number {
   const s = scoreForMover(score, mover);
   if (s.type === "cp") return Math.max(-1500, Math.min(1500, s.value));
-  // Mated side -> -1500; side delivering mate -> +1500 (slightly less for longer mates)
   const sign = s.value > 0 ? 1 : -1;
   const drop = Math.min(Math.abs(s.value), 20) * 10;
   return sign * (1500 - drop);
@@ -66,6 +65,8 @@ export interface Classification {
   category: MoveCategory;
   /** Evaluation loss in centipawns from mover's POV, >= 0 */
   loss: number;
+  /** Expected-points (win probability) loss in percentage points, >= 0 */
+  winDrop: number;
   notes: string[];
 }
 
@@ -73,23 +74,27 @@ export function classifyMove(input: ClassifyInput): Classification {
   const { fenBefore, mover, linesBefore, playedUci, scoreAfter, legalMoveCount } = input;
   const notes: string[] = [];
   const bestLine = linesBefore.find((l) => l.multipv === 1);
-  if (!bestLine) return { category: "good", loss: 0, notes: ["Pas d'analyse disponible"] };
+  if (!bestLine) return { category: "good", loss: 0, winDrop: 0, notes: ["Pas d'analyse disponible"] };
 
   const bestBefore = cpForMover(bestLine.score, mover);
   const after = cpForMover(scoreAfter, mover);
-  // When the played move is better than the engine's first line (deeper/alternate analysis), clamp to 0
   const loss = Math.max(0, bestBefore - after);
 
+  // Win-probability drop (percentage points, 0..100), like modern game-analysis UIs
+  const bestBeforeWin = winPercentFromCp(cpForWinProb(bestLine.score, mover));
+  const afterWin = winPercentFromCp(cpForWinProb(scoreAfter, mover));
+  const winDrop = Math.max(0, bestBeforeWin - afterWin);
+
   if (legalMoveCount === 1) {
-    return { category: "forced", loss, notes: ["Seul coup légal"] };
+    return { category: "forced", loss, winDrop, notes: ["Seul coup légal"] };
   }
 
-  if (isBookPosition([...input.sanHistoryBefore, input.playedSan]) && loss <= THRESHOLDS.good) {
-    return { category: "book", loss, notes: ["Coup de la théorie"] };
+  if (isBookPosition([...input.sanHistoryBefore, input.playedSan]) && winDrop <= THRESHOLDS.goodWinDrop) {
+    return { category: "book", loss, winDrop, notes: ["Coup de la théorie"] };
   }
 
-  // Brilliant: real sacrifice (SEE) + low loss + winning/non-losing eval, never only low loss
-  if (loss <= THRESHOLDS.brilliantMaxLoss && bestBefore < 9000) {
+  // Brilliant: real sacrifice (SEE) + minimal win-probability loss + winning/non-losing eval
+  if (winDrop <= THRESHOLDS.brilliantMaxWinDrop && bestBefore < 9000) {
     const afterFen = fenAfter(fenBefore, input.playedUci);
     if (afterFen) {
       const dest = input.playedUci.slice(2, 4) as Parameters<typeof seeGain>[1];
@@ -97,33 +102,33 @@ export function classifyMove(input: ClassifyInput): Classification {
       const sacrifice = seeGain(afterFen, dest, opp);
       if (sacrifice >= THRESHOLDS.brilliantMinSacrifice && after >= THRESHOLDS.brilliantMinEval) {
         notes.push(`Sacrifice réel de ${sacrifice} cp`);
-        return { category: "brilliant", loss, notes };
+        return { category: "brilliant", loss, winDrop, notes };
       }
     }
   }
 
-  // Unique: played the best move, only one move keeps the evaluation (gap >= uniqueGap)
-  if (loss <= THRESHOLDS.best && linesBefore.length >= 2) {
+  // Great / unique: played the best move, only one move keeps the evaluation (gap >= uniqueGap)
+  if (winDrop <= THRESHOLDS.bestWinDrop && linesBefore.length >= 2) {
     const second = linesBefore.find((l) => l.multipv === 2);
     if (second) {
       const secondCp = cpForMover(second.score, mover);
       const gap = bestBefore - secondCp;
-      if (gap >= THRESHOLDS.uniqueGap && bestBefore >= -THRESHOLDS.uniqueMaxLoss) {
+      if (gap >= THRESHOLDS.uniqueGap && bestBefore >= THRESHOLDS.uniqueMinEval) {
         notes.push(`Écart de ${gap} cp avec le 2e meilleur coup`);
-        return { category: "unique", loss, notes };
+        return { category: "unique", loss, winDrop, notes };
       }
     }
   }
 
-  if (bestLine.pv[0] === playedUci || loss <= THRESHOLDS.best) {
-    return { category: "best", loss, notes: ["Meilleur coup du moteur"] };
+  if (bestLine.pv[0] === playedUci || winDrop <= THRESHOLDS.bestWinDrop) {
+    return { category: "best", loss, winDrop, notes: ["Meilleur coup du moteur"] };
   }
-  if (loss <= THRESHOLDS.excellent) return { category: "excellent", loss, notes };
-  if (loss <= THRESHOLDS.veryGood) return { category: "veryGood", loss, notes };
-  if (loss <= THRESHOLDS.good) return { category: "good", loss, notes };
-  if (loss <= THRESHOLDS.inaccuracy) return { category: "inaccuracy", loss, notes };
-  if (loss <= THRESHOLDS.mistake) return { category: "mistake", loss, notes };
-  return { category: "blunder", loss, notes };
+  if (winDrop <= THRESHOLDS.excellentWinDrop) return { category: "excellent", loss, winDrop, notes };
+  if (winDrop <= THRESHOLDS.veryGoodWinDrop) return { category: "veryGood", loss, winDrop, notes };
+  if (winDrop <= THRESHOLDS.goodWinDrop) return { category: "good", loss, winDrop, notes };
+  if (winDrop <= THRESHOLDS.inaccuracyWinDrop) return { category: "inaccuracy", loss, winDrop, notes };
+  if (winDrop <= THRESHOLDS.mistakeWinDrop) return { category: "mistake", loss, winDrop, notes };
+  return { category: "blunder", loss, winDrop, notes };
 }
 
 /** Compute the FEN after a UCI move from fenBefore (returns null if illegal). */

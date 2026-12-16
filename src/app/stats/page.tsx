@@ -11,6 +11,7 @@ import { CATEGORY_LABELS, type MoveCategory } from "@/lib/analysis/classify";
 import { detectOpening } from "@/lib/stats/openings";
 import AppShell from "@/components/AppShell";
 import { categoryStyle } from "@/components/MoveIcon";
+import { estimateElo } from "@/lib/analysis/elo";
 
 export default function StatsPage() {
   const [games, setGames] = useState<StoredGame[]>([]);
@@ -88,6 +89,7 @@ export default function StatsPage() {
     ["Nulles", stats.draws],
     ["Taux de victoire", stats.winRate !== null ? `${(stats.winRate * 100).toFixed(1)} %` : "—"],
     ["Précision moyenne", stats.avgAccuracy !== null ? `${stats.avgAccuracy.toFixed(1)} %` : "—"],
+    ["Elo estimé", estimateElo(stats.avgAccuracy) ?? "—"],
     ["Avec les blancs", `${stats.white.wins}V ${stats.white.draws}N ${stats.white.losses}D`],
     ["Avec les noirs", `${stats.black.wins}V ${stats.black.draws}N ${stats.black.losses}D`],
     ["Imprécisions", stats.categories.inaccuracy],

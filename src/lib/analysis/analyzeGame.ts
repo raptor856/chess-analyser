@@ -5,6 +5,7 @@ import type { EngineLine, Score } from "@/lib/engine/uci";
 import { classifyMove, cpForWinProb, type MoveCategory } from "./classify";
 import { moveAccuracyFromEvals } from "./accuracy";
 import { explainMove, type Explanation } from "./explain";
+import { estimateElo } from "./elo";
 
 export interface MoveAnalysis {
   ply: number;
@@ -35,6 +36,8 @@ export interface GameAnalysis {
   moves: MoveAnalysis[];
   whiteAccuracy: number | null;
   blackAccuracy: number | null;
+  whiteElo: number | null;
+  blackElo: number | null;
   whiteSummary: Record<MoveCategory, number>;
   blackSummary: Record<MoveCategory, number>;
   params: AnalyzeParams;
@@ -226,10 +229,14 @@ function buildAnalysis(pgn: string, positions: PositionAnalysis[], opts: Analyze
     const arr = moves.filter((m) => m.color === color).map((m) => m.accuracy);
     return arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null;
   };
+  const whiteAccuracy = avgAcc("w");
+  const blackAccuracy = avgAcc("b");
   return {
     moves,
-    whiteAccuracy: avgAcc("w"),
-    blackAccuracy: avgAcc("b"),
+    whiteAccuracy,
+    blackAccuracy,
+    whiteElo: estimateElo(whiteAccuracy),
+    blackElo: estimateElo(blackAccuracy),
     whiteSummary,
     blackSummary,
     params: opts,
