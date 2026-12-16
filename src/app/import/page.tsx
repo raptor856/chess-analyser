@@ -27,11 +27,25 @@ export default function ImportPage() {
   const [fenResult, setFenResult] = useState<{ ok: boolean; message: string; fen?: string } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [savedFen, setSavedFen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [search, setSearch] = useState("");
 
   async function refresh() {
     try { setStored(await listGames()); } catch { setStored([]); }
   }
   useEffect(() => { void refresh(); }, []);
+  useEffect(() => { setSelected(new Set()); }, [stored.length]);
+
+  function toggle(id: number) {
+    setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
+  async function deleteSelected() {
+    if (selected.size === 0) return;
+    await db.games.bulkDelete([...selected]);
+    setSelected(new Set());
+    toast("info", `${selected.size} partie(s) supprimée(s)`);
+    await refresh();
+  }
 
   async function readFile(f: File) {
     if (!/\.(pgn|txt)$/i.test(f.name) && f.type !== "text/plain") {
@@ -145,11 +159,23 @@ export default function ImportPage() {
         </section>
 
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Parties enregistrées ({stored.length})</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Parties enregistrées ({stored.length})</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <input aria-label="Rechercher une partie" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher…" className="rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1 text-xs" />
+              <Button size="sm" variant="secondary" disabled={stored.length === 0} onClick={() => setSelected(new Set(stored.map((g) => g.id!)))}>Tout sélectionner</Button>
+              <Button size="sm" variant="destructive" disabled={selected.size === 0} onClick={deleteSelected}>Supprimer la sélection ({selected.size})</Button>
+            </div>
+          </div>
           {stored.length === 0 && <p className="text-sm text-[var(--fg2)]">Aucune partie enregistrée pour l&apos;instant.</p>}
-          {stored.map((g) => (
-            <div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--panel)] p-2 text-sm">
-              <div>
+          {stored.filter((g) => {
+            const q = search.trim().toLowerCase();
+            if (!q) return true;
+            return [g.white, g.black, g.result, g.date, g.source, g.eco].some((v) => (v ?? "").toLowerCase().includes(q));
+          }).map((g) => (
+            <div key={g.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm ${selected.has(g.id!) ? "border-[var(--accent)] bg-[var(--panel)]" : "border-[var(--border)] bg-[var(--panel)]"}`}>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" aria-label={`Sélectionner ${g.white} vs ${g.black}`} checked={selected.has(g.id!)} onChange={() => toggle(g.id!)} />
                 <span className="font-medium">{g.white ?? "?"} vs {g.black ?? "?"}</span>
                 <span className="text-[var(--fg2)]"> · {g.result ?? "*"} · {g.source}{g.date ? ` · ${g.date}` : ""}</span>
                 {g.analysis && <span className="ml-2 rounded bg-[var(--bg2)] px-1.5 py-0.5 text-xs text-[var(--best)]">analysée</span>}

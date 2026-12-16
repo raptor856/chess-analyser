@@ -19,6 +19,7 @@ const NAV = [
   { href: "/openings/", label: "Ouvertures", icon: BookOpen },
   { href: "/position/", label: "Position", icon: Crosshair },
   { href: "/training/", label: "Entraînement", icon: Dumbbell },
+  { href: "/report/", label: "Rapport", icon: BarChart3 },
   { href: "/settings/", label: "Paramètres", icon: Settings },
   { href: "/about/", label: "À propos", icon: Info },
 ];

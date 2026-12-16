@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { Upload, Users, Search, BarChart3, Star, History, AlertTriangle } from "lucide-react";
+import { Upload, Users, Search, BarChart3, Star, History, AlertTriangle, FileText } from "lucide-react";
 import { db, type StoredGame } from "@/lib/db";
 import { computePlayerStats, type AnalyzedGameRecord } from "@/lib/stats/analyzeStats";
 import AppShell from "@/components/AppShell";
@@ -47,6 +47,7 @@ export default function DashboardPage() {
     { href: "/players/", label: "Rechercher un joueur", icon: Users },
     { href: "/analysis/", label: "Analyser une partie", icon: Search },
     { href: "/stats/", label: "Statistiques", icon: BarChart3 },
+    { href: "/report/", label: "Rapport", icon: FileText },
   ];
 
   return (
