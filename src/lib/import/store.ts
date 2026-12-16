@@ -6,7 +6,8 @@ export async function saveGames(games: Omit<StoredGame, "id" | "createdAt">[]): 
 }
 
 export async function listGames(): Promise<StoredGame[]> {
-  return db.games.orderBy("createdAt").reverse().toArray();
+  const all = await db.games.toArray();
+  return all.sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function getGame(id: number): Promise<StoredGame | undefined> {
