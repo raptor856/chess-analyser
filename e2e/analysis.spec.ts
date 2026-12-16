@@ -14,5 +14,5 @@ test("import PGN, analyse, navigation", async ({ page }) => {
   await page.getByRole("button", { name: "Analyser la partie" }).click();
   await expect(page.getByTestId("status")).toContainText("Analyse terminée", { timeout: 90000 });
   await page.getByRole("button", { name: "Dernier coup" }).click();
-  await expect(page.locator("text=Blancs")).toBeVisible();
+  await expect(page.getByText("Précision Blancs")).toBeVisible();
 });
