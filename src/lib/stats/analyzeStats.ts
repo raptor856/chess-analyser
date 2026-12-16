@@ -100,6 +100,9 @@ export interface OpeningStats {
   avgEval: number | null;
   errors: number;
   firstNonTheoryPly: number | null;
+  inaccuracyCount: number;
+  mistakeCount: number;
+  blunderCount: number;
 }
 
 export function computeOpeningStats(games: AnalyzedGameRecord[], player: string): OpeningStats[] {
@@ -116,7 +119,7 @@ export function computeOpeningStats(games: AnalyzedGameRecord[], player: string)
       row = {
         eco: det.eco, name: det.name, line: sans.slice(0, Math.max(det.matchedPlies, 1)).join(" "),
         games: 0, wins: 0, draws: 0, losses: 0, winRate: 0, drawRate: 0, lossRate: 0,
-        avgEval: null, errors: 0, firstNonTheoryPly: det.firstNonTheoryPly, evalSum: 0, evalCount: 0,
+        avgEval: null, errors: 0, firstNonTheoryPly: det.firstNonTheoryPly, evalSum: 0, evalCount: 0, inaccuracyCount: 0, mistakeCount: 0, blunderCount: 0,
       };
       map.set(key, row);
     }
@@ -126,7 +129,10 @@ export function computeOpeningStats(games: AnalyzedGameRecord[], player: string)
     const lastEval = g.analysis.moves[Math.min(det.matchedPlies, g.analysis.moves.length) - 1]?.evalAfter;
     if (lastEval?.type === "cp") { row.evalSum += isWhite ? lastEval.value : -lastEval.value; row.evalCount++; }
     for (const m of g.analysis.moves) {
-      if (m.color === (isWhite ? "w" : "b") && (m.category === "inaccuracy" || m.category === "mistake" || m.category === "blunder")) row.errors++;
+      if (m.color !== (isWhite ? "w" : "b")) continue;
+      if (m.category === "inaccuracy") { row.errors++; row.inaccuracyCount++; }
+      else if (m.category === "mistake") { row.errors++; row.mistakeCount++; }
+      else if (m.category === "blunder") { row.errors++; row.blunderCount++; }
     }
   }
   return [...map.values()].map((r) => ({

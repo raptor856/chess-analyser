@@ -45,7 +45,7 @@ export default function OpeningsPage() {
                   <tr className="border-b border-[var(--border)] text-left">
                     <th className="p-1">Ouverture</th><th className="p-1">ECO</th><th className="p-1">Coups</th>
                     <th className="p-1">Parties</th><th className="p-1">V/N/D</th><th className="p-1">Éval. moy.</th>
-                    <th className="p-1">Erreurs</th><th className="p-1">1er coup hors théorie</th>
+                    <th className="p-1">Erreurs typiques (impr./err./grosses)</th><th className="p-1">1er coup hors théorie</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -57,7 +57,7 @@ export default function OpeningsPage() {
                       <td className="p-1">{o.games}</td>
                       <td className="p-1">{o.wins}/{o.draws}/{o.losses} ({(o.winRate * 100).toFixed(0)} %)</td>
                       <td className="mono p-1">{o.avgEval !== null ? (o.avgEval / 100).toFixed(2) : "—"}</td>
-                      <td className="p-1">{o.errors}</td>
+                      <td className="p-1">{o.inaccuracyCount} / {o.mistakeCount} / {o.blunderCount}</td>
                       <td className="p-1">{o.firstNonTheoryPly ?? "—"}</td>
                     </tr>
                   ))}

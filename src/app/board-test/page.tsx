@@ -1,56 +1,46 @@
 "use client";
 
-import { useState } from "react";
-import Chessboard, { moveArrow, type Arrow } from "@/components/Chessboard";
-import EvalBar from "@/components/EvalBar";
-import { getEngine } from "@/lib/engine/worker";
-import { START_FEN, isValidFen, turnOf } from "@/lib/chess/rules";
-import { Button } from "@/components/ui/button";
-import type { Score } from "@/lib/engine/uci";
+import { useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import Chessboard from "@/components/Chessboard";
 
-export default function BoardTestPage() {
-  const [fen, setFen] = useState(START_FEN);
-  const [orientation, setOrientation] = useState<"white" | "black">("white");
-  const [score, setScore] = useState<Score | null>(null);
-  const [arrows, setArrows] = useState<Arrow[]>([]);
-  const [lastMove, setLastMove] = useState<[string, string] | null>(null);
-  const [fenInput, setFenInput] = useState("");
+const EMPTY_FEN = "8/8/8/8/8/8/8/8 w - - 0 1";
 
-  async function analyze() {
-    const res = await getEngine().analyze(fen, turnOf(fen), { depth: 10, multiPV: 1 });
-    const line = res.finalLines[0];
-    if (!line) return;
-    setScore(line.score);
-    setArrows(line.pv[0] ? [moveArrow(line.pv[0], "green")] : []);
+export default function PiecesPage() {
+  const specs: { id: string; role: string; color: "white" | "black" }[] = [];
+  const roles = ["K", "Q", "R", "B", "N", "P"];
+  for (const color of ["white", "black"] as const) {
+    for (const r of roles) {
+      const fen = r === "K" ? (color === "white" ? "4K3/8/8/8/8/8/8/8 w - - 0 1" : "4k3/8/8/8/8/8/8/8 w - - 0 1")
+        : color === "white" ? `4${r}3/8/8/8/8/8/8/8 w - - 0 1` : `4${r.toLowerCase()}3/8/8/8/8/8/8/8 w - - 0 1`;
+      specs.push({ id: `${color}-${r}`, role: r, color });
+    }
   }
 
+  useEffect(() => {
+    const roots: { root: ReturnType<typeof createRoot>; el: HTMLElement }[] = [];
+    for (const s of specs) {
+      const el = document.getElementById(`pc-${s.id}`);
+      if (!el) continue;
+      const fen = s.role === "K"
+        ? (s.color === "white" ? "4K3/8/8/8/8/8/8/8 w - - 0 1" : "4k3/8/8/8/8/8/8/8 w - - 0 1")
+        : s.color === "white" ? `4${s.role}3/8/8/8/8/8/8/8 w - - 0 1` : `4${s.role.toLowerCase()}3/8/8/8/8/8/8/8 w - - 0 1`;
+      const root = createRoot(el);
+      root.render(<Chessboard fen={fen} playable={false} coordinates />);
+      roots.push({ root, el });
+    }
+    return () => { for (const r of roots) r.root.unmount(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-6 py-8">
-      <h1 className="text-2xl font-bold">Échiquier</h1>
-      <div className="flex gap-3">
-        <div className="w-6 self-stretch"><EvalBar score={score} /></div>
-        <div className="flex-1">
-          <Chessboard
-            fen={fen}
-            orientation={orientation}
-            arrows={arrows}
-            lastMove={lastMove}
-            onMove={(next) => {
-              // compute last move visually: store nothing fancy here
-              setLastMove(null);
-              setFen(next);
-            }}
-          />
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}>Inverser</Button>
-        <Button onClick={analyze}>Analyser</Button>
-        <Button variant="secondary" onClick={() => { setFen(START_FEN); setScore(null); setArrows([]); }}>Position initiale</Button>
-      </div>
-      <div className="flex gap-2">
-        <input value={fenInput} onChange={(e) => setFenInput(e.target.value)} placeholder="FEN" className="flex-1 rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1 font-mono text-sm" />
-        <Button variant="secondary" onClick={() => { if (isValidFen(fenInput)) setFen(fenInput); }}>Charger FEN</Button>
+    <main className="w-full p-4">
+      <div className="grid w-full grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+        {specs.map((s) => (
+          <div key={s.id} className="aspect-square w-full">
+            <div id={`pc-${s.id}`} className="h-full w-full" />
+          </div>
+        ))}
       </div>
     </main>
   );

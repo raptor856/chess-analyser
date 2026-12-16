@@ -472,7 +472,7 @@ export default function AnalysisPage() {
             {games.map((g) => <option key={g.id} value={g.id}>{g.white ?? "?"} vs {g.black ?? "?"} ({g.result ?? "*"}){g.analysis ? " ✓" : ""}</option>)}
           </select>
           <label className="flex items-center gap-1 text-xs">Prof.
-            <input type="number" min={4} max={20} value={depth} onChange={(e) => setDepth(Number(e.target.value))} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+            <input aria-label="Profondeur" type="number" min={4} max={20} value={depth} onChange={(e) => setDepth(Number(e.target.value))} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
           </label>
           <label className="flex items-center gap-1 text-xs">MultiPV
             <input type="number" min={1} max={5} value={multiPV} onChange={(e) => setMultiPV(Number(e.target.value))} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />

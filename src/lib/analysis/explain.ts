@@ -160,7 +160,7 @@ export function explainMove(input: ExplainInput): Explanation {
     else if (cp < -50) strategic = `Les Noirs ont l'avantage (${formatScore(evalAfter)}).`;
     else strategic = `Position à peu près équilibrée (${formatScore(evalAfter)}).`;
     strategicLines.push(strategic);
-    strategicLines.push(`Évaluation avant le coup : ${formatScore(input.ctx.evalAfter && ctx.fenBefore ? evalAfter : evalAfter)}.`);
+    strategicLines.push(`Évaluation après le coup : ${formatScore(evalAfter)}.`);
   }
   const pvSan = pvToSan(ctx.fenBefore, pv);
   if (pvSan.length > 0) {

@@ -7,7 +7,7 @@ import {
   Home, Upload, Users, BarChart3, BookOpen, Crosshair, Settings, Search, Menu, X, Info,
 } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
-import { ToastProvider } from "./Toast";
+import { Dumbbell } from "lucide-react";
 
 const NAV = [
   { href: "/", label: "Accueil", icon: Home },
@@ -18,6 +18,7 @@ const NAV = [
   { href: "/stats/", label: "Statistiques", icon: BarChart3 },
   { href: "/openings/", label: "Ouvertures", icon: BookOpen },
   { href: "/position/", label: "Position", icon: Crosshair },
+  { href: "/training/", label: "Entraînement", icon: Dumbbell },
   { href: "/settings/", label: "Paramètres", icon: Settings },
   { href: "/about/", label: "À propos", icon: Info },
 ];
@@ -29,7 +30,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href.replace(/\/$/, "")));
 
   return (
-    <ToastProvider>
       <div className="min-h-screen">
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg2)] px-3 py-2 md:px-4">
           <div className="flex items-center gap-3">
@@ -59,6 +59,5 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="min-w-0 flex-1">{children}</div>
         </div>
       </div>
-    </ToastProvider>
   );
 }

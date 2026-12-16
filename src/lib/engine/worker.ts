@@ -94,7 +94,12 @@ export class Engine {
 
   async analyze(fen: string, turn: Side, opts: AnalyzeOptions): Promise<AnalyzeResult> {
     await this.init();
-    if (this.pending) this.stop();
+    if (this.pending) {
+      const prev = this.pending;
+      this.pending = null;
+      this.stop();
+      prev.resolve({ bestMove: null, lines: [], finalLines: [] });
+    }
     if (opts.multiPV) await this.setOption("MultiPV", opts.multiPV);
     return new Promise<AnalyzeResult>((resolve) => {
       this.pending = { turn, lines: new Map(), resolve };
