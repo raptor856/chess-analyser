@@ -13,7 +13,23 @@ function emptySummary(): Record<MoveCategory, number> {
 /** Make sure an analysis loaded from old IndexedDB data has every field current UI code expects. */
 export function normalizeAnalysis(a: Partial<GameAnalysis> | undefined | null): GameAnalysis | undefined {
   if (!a || !Array.isArray(a.moves)) return undefined;
-  const moves = a.moves as MoveAnalysis[];
+  const moves = (a.moves as Partial<MoveAnalysis>[]).map((m) => ({
+    ...m,
+    color: m.color === "b" ? "b" : "w",
+    category: (m.category ?? "good") as MoveCategory,
+    evalBefore: m.evalBefore ?? { type: "cp", value: 0 },
+    evalAfter: m.evalAfter ?? { type: "cp", value: 0 },
+    pv: Array.isArray(m.pv) ? m.pv : [],
+    alternatives: Array.isArray(m.alternatives) ? m.alternatives : [],
+    loss: typeof m.loss === "number" ? m.loss : 0,
+    depth: m.depth ?? 0,
+    nodes: m.nodes ?? 0,
+    nps: m.nps ?? 0,
+    timeMs: m.timeMs ?? 0,
+    accuracy: m.accuracy ?? 0,
+    notes: m.notes ?? [],
+    explanation: m.explanation ?? ({} as MoveAnalysis["explanation"]),
+  })) as MoveAnalysis[];
   let whiteSummary = a.whiteSummary;
   let blackSummary = a.blackSummary;
   if (!whiteSummary || typeof whiteSummary !== "object" || !("blunder" in whiteSummary)) {

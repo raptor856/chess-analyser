@@ -67,7 +67,7 @@ export function computePlayerStats(games: AnalyzedGameRecord[], player: string):
       if (m.color !== color) continue;
       categories[m.category]++;
       if (m.category === "inaccuracy" || m.category === "mistake" || m.category === "blunder") errors++;
-      if (m.evalAfter.type === "cp") { evalSum += (m.color === "w" ? m.evalAfter.value : -m.evalAfter.value); evalCount++; }
+      if (m.evalAfter?.type === "cp") { evalSum += (m.color === "w" ? m.evalAfter.value : -m.evalAfter.value); evalCount++; }
     }
     errorsPerGame.push({ gameId: g.id ?? errorsPerGame.length + 1, errors });
   }

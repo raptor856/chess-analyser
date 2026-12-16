@@ -32,3 +32,12 @@ describe("normalizeAnalysis (legacy records)", () => {
     expect(a.whiteSummary.blunder).toBe(2);
   });
 });
+
+describe("normalizeAnalysis hardens malformed moves", () => {
+  it("fills evalBefore/evalAfter and other move fields", () => {
+    const a = normalizeAnalysis({ moves: [{ color: "w", category: "blunder" }], params: {} } as never)!;
+    expect(a.moves[0].evalAfter).toEqual({ type: "cp", value: 0 });
+    expect(a.moves[0].loss).toBe(0);
+    expect(a.moves[0].pv).toEqual([]);
+  });
+});
