@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Chessboard, { moveArrow } from "@/components/Chessboard";
+import Chessboard, { moveArrow, type Arrow } from "@/components/Chessboard";
 import EvalBar from "@/components/EvalBar";
 import { getEngine } from "@/lib/engine/worker";
 import { START_FEN, isValidFen, turnOf } from "@/lib/chess/rules";
@@ -12,7 +12,7 @@ export default function BoardTestPage() {
   const [fen, setFen] = useState(START_FEN);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
   const [score, setScore] = useState<Score | null>(null);
-  const [arrows, setArrows] = useState<{ orig: string; dest: string; brush: "green" }[]>([]);
+  const [arrows, setArrows] = useState<Arrow[]>([]);
   const [lastMove, setLastMove] = useState<[string, string] | null>(null);
   const [fenInput, setFenInput] = useState("");
 
@@ -33,7 +33,7 @@ export default function BoardTestPage() {
           <Chessboard
             fen={fen}
             orientation={orientation}
-            arrows={arrows as never}
+            arrows={arrows}
             lastMove={lastMove}
             onMove={(next) => {
               // compute last move visually: store nothing fancy here

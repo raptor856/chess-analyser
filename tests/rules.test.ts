@@ -15,7 +15,7 @@ describe("chess rules wrapper", () => {
     expect(needsPromotion(fen, "a7", "a8")).toBe(true);
     const res = applyMove(fen, "a7", "a8", "q");
     expect(res.ok).toBe(true);
-    expect(res.san).toBe("a8=Q");
+    expect(res.san).toBe("a8=Q+");
     expect(res.fen).toContain("Q7");
   });
 
