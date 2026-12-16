@@ -519,6 +519,9 @@ export default function AnalysisPage() {
           <label className="flex items-center gap-1 text-xs">MultiPV
             <input type="number" min={1} max={10} value={multiPV} onChange={(e) => setMultiPV(Math.max(1, Math.min(10, Math.round(Number(e.target.value) || 1))))} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
           </label>
+          <label className="flex items-center gap-1 text-xs" title="Limite de temps par position (ms). Prioritaire sur la profondeur quand atteinte.">Temps max/pos (ms)
+            <input aria-label="Temps max par position" type="number" min={100} step={100} placeholder="—" value={movetime ?? ""} onChange={(e) => setMovetime(e.target.value ? Number(e.target.value) : null)} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+          </label>
           <Button onClick={runGameAnalysis} disabled={!game || !!abort} data-testid="analyze-game">Analyser la partie</Button>
           {abort && <Button variant="destructive" onClick={cancelAnalysis}>Annuler</Button>}
           <Button variant="secondary" onClick={() => currentFen && void runLiveAnalysis(currentFen)} disabled={!currentFen || analyzingPos || !!abort} data-testid="analyze-position">Analyser la position</Button>
