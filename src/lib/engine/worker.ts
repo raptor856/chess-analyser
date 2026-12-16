@@ -5,6 +5,8 @@ export interface AnalyzeOptions {
   depth?: number;
   movetime?: number;
   multiPV?: number;
+  /** restrict search to these UCI moves (searchmoves) */
+  allowed?: string[];
 }
 
 export interface AnalyzeResult {

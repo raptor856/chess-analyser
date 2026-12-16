@@ -53,7 +53,7 @@ export interface ClassifyInput {
   /** Best score (White POV) after the played move, from mover's opponent analysis or reply */
   scoreAfter: Score;
   legalMoveCount: number;
-  /** fullmove sanity: caller passes UCI of the move */
+  evalBefore?: Score;
 }
 
 export interface Classification {

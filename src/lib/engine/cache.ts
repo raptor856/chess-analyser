@@ -13,7 +13,7 @@ export interface CachedAnalysis {
 const memory = new Map<string, CachedAnalysis>();
 
 export function cacheKey(fen: string, opts: AnalyzeOptions): string {
-  return `${fen}|depth=${opts.depth ?? 0}|movetime=${opts.movetime ?? 0}|multipv=${opts.multiPV ?? 1}`;
+  return `${fen}|depth=${opts.depth ?? 0}|movetime=${opts.movetime ?? 0}|multipv=${opts.multiPV ?? 1}|allow=${opts.allowed?.join(",") ?? ""}`;
 }
 
 export async function getCached(fen: string, opts: AnalyzeOptions): Promise<CachedAnalysis | null> {
@@ -38,6 +38,8 @@ export async function setCached(fen: string, opts: AnalyzeOptions, bestMove: str
   memory.set(entry.key, entry);
   try {
     await db.evalCache.put(entry);
+    const best = lines.find((l) => l.multipv === 1);
+    if (best?.pv?.length) await db.lines.put({ fen, moves: best.pv.slice(0, 16) });
   } catch {
     // IndexedDB unavailable
   }

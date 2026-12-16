@@ -19,8 +19,12 @@ export interface MotifContext {
   /** from/to squares of the played move */
   from: Square;
   to: Square;
-  /** engine PV after the move (or best before) to prove forced mates */
+  /** engine PV after the move (position after move, opponent to move) */
   pvAfter?: string[];
+  /** engine PV before the move (mover to move) */
+  pvBefore?: string[];
+  /** eval after the move from White POV */
+  evalAfter?: { type: "cp" | "mate"; value: number };
 }
 
 export const PIECE_NAMES_FR: Record<string, string> = {

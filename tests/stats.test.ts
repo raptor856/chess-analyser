@@ -5,14 +5,14 @@ import type { GameAnalysis, MoveAnalysis } from "@/lib/analysis/analyzeGame";
 
 function mkMove(ply: number, color: "w" | "b", san: string, category: MoveAnalysis["category"], evalCp: number): MoveAnalysis {
   return {
-    ply, color, san, uci: "e2e4", fenBefore: "", fenAfter: "", evalBefore: { type: "cp", value: 0 },
+    ply, moveNumber: Math.ceil(ply / 2), color, san, uci: "e2e4", fenBefore: "", fenAfter: "", evalBefore: { type: "cp", value: 0 },
     evalAfter: { type: "cp", value: evalCp }, bestMove: null, pv: [], alternatives: [], loss: 0,
-    category, depth: 10, nodes: 100, accuracy: 100, notes: [], explanation: {} as never,
+    category, depth: 10, nodes: 100, nps: 1000, timeMs: 10, accuracy: 100, notes: [], explanation: {} as never,
   };
 }
 
 function rec(id: number, white: string, black: string, result: string, moves: MoveAnalysis[], wa: number, ba: number): AnalyzedGameRecord {
-  const analysis: GameAnalysis = { moves, whiteAccuracy: wa, blackAccuracy: ba, params: {} };
+  const analysis: GameAnalysis = { moves, whiteAccuracy: wa, blackAccuracy: ba, whiteSummary: {} as never, blackSummary: {} as never, params: {} };
   return { id, pgn: "", white, black, result, date: "2024-11-01", analysis };
 }
 
