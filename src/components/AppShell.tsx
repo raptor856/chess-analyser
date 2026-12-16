@@ -5,6 +5,8 @@ const NAV = [
   { href: "/", label: "Accueil" },
   { href: "/import/", label: "Importer" },
   { href: "/players/", label: "Joueurs" },
+  { href: "/stats/", label: "Statistiques" },
+  { href: "/openings/", label: "Ouvertures" },
   { href: "/analysis/", label: "Analyse" },
 ];
 

@@ -12,6 +12,7 @@ export interface StoredGame {
   opening?: string;
   source: "pgn" | "chesscom" | "lichess" | "manual";
   sourceId?: string;
+  analysis?: import("@/lib/analysis/analyzeGame").GameAnalysis;
   createdAt: number;
 }
 

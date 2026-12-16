@@ -8,6 +8,7 @@ import {
 import { ChevronFirst, ChevronLeft, ChevronRight, ChevronLast, Play, Pause, FlipHorizontal, Download } from "lucide-react";
 import { Chess } from "chess.js";
 import { listGames, getGame } from "@/lib/import/store";
+import { db } from "@/lib/db";
 import type { StoredGame } from "@/lib/db";
 import { analyzeGame, type GameAnalysis, type AnalyzeParams } from "@/lib/analysis/analyzeGame";
 import { getEngine } from "@/lib/engine/worker";
@@ -112,6 +113,7 @@ export default function AnalysisPage() {
         onProgress: (p) => setProgress({ done: p.done, total: p.total }),
       });
       setAnalysis(res);
+      await db.games.update(game.id!, { analysis: res });
       setStatus(`Analyse terminée (${res.moves.length} coups)`);
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") setStatus("Analyse annulée");
@@ -220,7 +222,7 @@ export default function AnalysisPage() {
             onChange={async (e) => {
               const id = Number(e.target.value);
               const g = id ? await getGame(id) : null;
-              setGame(g ?? null); setAnalysis(null); setPly(0); setVariants([{ id: "root", parentId: null, uci: "", fen: "", san: "", label: "Variante" }]); setActiveVariantId("root"); setLiveLines([]);
+              setGame(g ?? null); setAnalysis(g?.analysis ?? null); setPly(0); setVariants([{ id: "root", parentId: null, uci: "", fen: "", san: "", label: "Variante" }]); setActiveVariantId("root"); setLiveLines([]);
             }}
           >
             <option value="">— Choisir une partie —</option>
