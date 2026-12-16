@@ -7,6 +7,7 @@ import {
 } from "recharts";
 import { Brain, CheckCircle2, XCircle, RotateCcw, Shuffle, BookMarked, Plus, Trash2, Puzzle, Target, Flag } from "lucide-react";
 import { Chess, type Square } from "chess.js";
+import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame, type TrainingRecord, type RepertoireEntry, type SavedPosition } from "@/lib/db";
 import { replayPgn } from "@/lib/analysis/analyzeGame";
 import { detectOpening } from "@/lib/stats/openings";
@@ -57,7 +58,7 @@ export default function TrainingPage() {
 
   async function refresh() {
     try {
-      const all = await db.games.toArray();
+      const all = await db.games.toArray().then(normalizeGames);
       setGames(all);
       setPositions(await db.positions.orderBy("createdAt").reverse().toArray());
       setRepertoire(await db.repertoire.orderBy("createdAt").reverse().toArray());

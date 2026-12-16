@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Chess } from "chess.js";
 import { listGames, getGame, saveGames } from "@/lib/import/store";
+import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame } from "@/lib/db";
 import {
   analyzeGame, replayPgn, type GameAnalysis, type MoveAnalysis, type AnalyzeProgress,
@@ -341,7 +342,7 @@ export default function AnalysisPage() {
   }
 
   async function analyzeBatch() {
-    const all = await db.games.toArray();
+    const all = await db.games.toArray().then(normalizeGames);
     const pending = all.filter((g) => !g.analysis);
     if (pending.length === 0) { toast("info", "Toutes les parties sont déjà analysées."); return; }
     const ctrl = new AbortController();

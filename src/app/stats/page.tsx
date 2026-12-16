@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
 } from "recharts";
+import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame } from "@/lib/db";
 import { computePlayerStats, computeOpeningStats, type AnalyzedGameRecord, type PlayerStats } from "@/lib/stats/analyzeStats";
 import { CATEGORY_LABELS, type MoveCategory } from "@/lib/analysis/classify";
@@ -16,7 +17,7 @@ export default function StatsPage() {
   const [player, setPlayer] = useState("");
 
   useEffect(() => {
-    db.games.toArray().then((all) => setGames(all.filter((g) => g.analysis))).catch(() => setGames([]));
+    db.games.toArray().then(normalizeGames).then((all) => setGames(all.filter((g) => g.analysis))).catch(() => setGames([]));
   }, []);
 
   const players = useMemo(() => {

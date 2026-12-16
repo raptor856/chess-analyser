@@ -7,6 +7,7 @@ import {
 } from "@/lib/import/chesscom";
 import { getLichessUser, streamLichessGames, type LichessExportParams } from "@/lib/import/lichess";
 import { saveImportedGames } from "@/lib/import/jobs";
+import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import AppShell from "@/components/AppShell";
@@ -55,7 +56,7 @@ export default function PlayersPage() {
   const [importedIds, setImportedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    db.games.toArray().then((g) => {
+    db.games.toArray().then(normalizeGames).then((g) => {
       setStored(g);
       setImportedIds(new Set(g.map((x) => x.sourceId).filter(Boolean) as string[]));
     }).catch(() => {});
@@ -162,7 +163,7 @@ export default function PlayersPage() {
       })));
       setStatus(`${res.saved} partie(s) importée(s), ${res.skipped} déjà présente(s)`);
       toast("success", `${res.saved} partie(s) importée(s)`);
-      const all = await db.games.toArray();
+      const all = await db.games.toArray().then(normalizeGames);
       setStored(all);
       setImportedIds(new Set(all.map((x) => x.sourceId).filter(Boolean) as string[]));
     } catch (e) {

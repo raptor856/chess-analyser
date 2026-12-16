@@ -1,0 +1,51 @@
+import type { StoredGame } from "./index";
+import type { GameAnalysis, MoveAnalysis } from "@/lib/analysis/analyzeGame";
+import type { MoveCategory } from "@/lib/analysis/classify";
+
+const CATEGORY_KEYS: MoveCategory[] = [
+  "best", "excellent", "veryGood", "good", "book", "inaccuracy", "mistake", "blunder", "unique", "brilliant", "forced",
+];
+
+function emptySummary(): Record<MoveCategory, number> {
+  return Object.fromEntries(CATEGORY_KEYS.map((k) => [k, 0])) as Record<MoveCategory, number>;
+}
+
+/** Make sure an analysis loaded from old IndexedDB data has every field current UI code expects. */
+export function normalizeAnalysis(a: Partial<GameAnalysis> | undefined | null): GameAnalysis | undefined {
+  if (!a || !Array.isArray(a.moves)) return undefined;
+  const moves = a.moves as MoveAnalysis[];
+  let whiteSummary = a.whiteSummary;
+  let blackSummary = a.blackSummary;
+  if (!whiteSummary || typeof whiteSummary !== "object" || !("blunder" in whiteSummary)) {
+    whiteSummary = emptySummary();
+    for (const m of moves) if (m.color === "w" && m.category in whiteSummary) whiteSummary[m.category]++;
+  }
+  if (!blackSummary || typeof blackSummary !== "object" || !("blunder" in blackSummary)) {
+    blackSummary = emptySummary();
+    for (const m of moves) if (m.color === "b" && m.category in blackSummary) blackSummary[m.category]++;
+  }
+  // Fill any missing category keys
+  for (const k of CATEGORY_KEYS) {
+    if (typeof whiteSummary[k] !== "number") whiteSummary = { ...whiteSummary, [k]: 0 };
+    if (typeof blackSummary[k] !== "number") blackSummary = { ...blackSummary, [k]: 0 };
+  }
+  return {
+    ...(a as GameAnalysis),
+    moves,
+    whiteSummary,
+    blackSummary,
+    whiteAccuracy: a.whiteAccuracy ?? null,
+    blackAccuracy: a.blackAccuracy ?? null,
+    params: a.params ?? {},
+  };
+}
+
+export function normalizeGame(g: StoredGame | undefined): StoredGame | undefined {
+  if (!g) return g;
+  const analysis = normalizeAnalysis(g.analysis);
+  return analysis === g.analysis ? g : { ...g, analysis };
+}
+
+export function normalizeGames(games: StoredGame[]): StoredGame[] {
+  return games.map((g) => normalizeGame(g)!);
+}

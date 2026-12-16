@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Upload, Users, Search, BarChart3, Star, History, AlertTriangle, FileText } from "lucide-react";
+import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame } from "@/lib/db";
 import { computePlayerStats, type AnalyzedGameRecord } from "@/lib/stats/analyzeStats";
 import AppShell from "@/components/AppShell";
@@ -17,7 +18,7 @@ export default function DashboardPage() {
   const [player, setPlayer] = useState("");
 
   useEffect(() => {
-    db.games.toArray().then(setGames).catch(() => setGames([]));
+    db.games.toArray().then(normalizeGames).then(setGames).catch(() => setGames([]));
     db.analyses.orderBy("createdAt").reverse().limit(20).toArray().then((r) => setHistory(r as unknown as HistoryRow[])).catch(() => setHistory([]));
     db.favorites.toArray().then((f) => setFavorites(f.map((x) => x.gameId))).catch(() => setFavorites([]));
   }, []);

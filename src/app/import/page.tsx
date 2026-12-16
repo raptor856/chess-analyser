@@ -253,7 +253,7 @@ function CompareSection({ games }: { games: StoredGame[] }) {
                 <tr><td>Précision</td><td className="text-right mono">{ga.analysis.whiteAccuracy?.toFixed(1) ?? "—"} %</td><td className="text-right mono">{gb.analysis.whiteAccuracy?.toFixed(1) ?? "—"} %</td></tr>
                 <tr><td>Précision (Noirs)</td><td className="text-right mono">{ga.analysis.blackAccuracy?.toFixed(1) ?? "—"} %</td><td className="text-right mono">{gb.analysis.blackAccuracy?.toFixed(1) ?? "—"} %</td></tr>
                 {(["blunder", "mistake", "inaccuracy", "brilliant", "best"] as MoveCategory[]).map((k) => (
-                  <tr key={k}><td>{CATEGORY_LABELS[k]} (B/N)</td><td className="text-right mono">{ga.analysis.whiteSummary[k]}/{ga.analysis.blackSummary[k]}</td><td className="text-right mono">{gb.analysis.whiteSummary[k]}/{gb.analysis.blackSummary[k]}</td></tr>
+                  <tr key={k}><td>{CATEGORY_LABELS[k]} (B/N)</td><td className="text-right mono">{ga.analysis.whiteSummary?.[k] ?? 0}/{ga.analysis.blackSummary?.[k] ?? 0}</td><td className="text-right mono">{gb.analysis.whiteSummary?.[k] ?? 0}/{gb.analysis.blackSummary?.[k] ?? 0}</td></tr>
                 ))}
                 <tr><td>Coups</td><td className="text-right mono">{ga.analysis.moves.length}</td><td className="text-right mono">{gb.analysis.moves.length}</td></tr>
               </tbody>

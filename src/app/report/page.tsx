@@ -5,6 +5,7 @@ import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
 } from "recharts";
 import { Printer, CheckCircle2, XCircle } from "lucide-react";
+import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame, type TrainingRecord } from "@/lib/db";
 import { computePlayerStats, type AnalyzedGameRecord } from "@/lib/stats/analyzeStats";
 import { CATEGORY_LABELS, type MoveCategory } from "@/lib/analysis/classify";
@@ -17,7 +18,7 @@ export default function ReportPage() {
   const [player, setPlayer] = useState("");
 
   useEffect(() => {
-    db.games.toArray().then((all) => setGames(all.filter((g) => g.analysis))).catch(() => setGames([]));
+    db.games.toArray().then(normalizeGames).then((all) => setGames(all.filter((g) => g.analysis))).catch(() => setGames([]));
     db.training.orderBy("createdAt").reverse().toArray().then(setTraining).catch(() => setTraining([]));
   }, []);
 

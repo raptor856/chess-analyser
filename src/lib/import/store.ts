@@ -1,4 +1,5 @@
 import { db, type StoredGame } from "@/lib/db";
+import { normalizeGame, normalizeGames } from "@/lib/db/normalize";
 
 export async function saveGames(games: Omit<StoredGame, "id" | "createdAt">[]): Promise<number[]> {
   const rows = games.map((g) => ({ ...g, createdAt: Date.now() }));
@@ -6,12 +7,12 @@ export async function saveGames(games: Omit<StoredGame, "id" | "createdAt">[]): 
 }
 
 export async function listGames(): Promise<StoredGame[]> {
-  const all = await db.games.toArray();
+  const all = normalizeGames(await db.games.toArray());
   return all.sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export async function getGame(id: number): Promise<StoredGame | undefined> {
-  return db.games.get(id);
+  return normalizeGame(await db.games.get(id));
 }
 
 export async function deleteGame(id: number): Promise<void> {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame } from "@/lib/db";
 import { searchOpenings } from "@/lib/stats/openings";
 import { computeOpeningStats, type AnalyzedGameRecord, type OpeningStats } from "@/lib/stats/analyzeStats";
@@ -12,7 +13,7 @@ export default function OpeningsPage() {
   const [player, setPlayer] = useState("");
 
   useEffect(() => {
-    db.games.toArray().then((all) => setGames(all.filter((g) => g.analysis))).catch(() => setGames([]));
+    db.games.toArray().then(normalizeGames).then((all) => setGames(all.filter((g) => g.analysis))).catch(() => setGames([]));
   }, []);
 
   const players = useMemo(() => {
