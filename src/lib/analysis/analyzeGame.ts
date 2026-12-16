@@ -4,6 +4,7 @@ import { getCached, setCached } from "@/lib/engine/cache";
 import type { Score } from "@/lib/engine/uci";
 import { classifyMove, type MoveCategory } from "./classify";
 import { moveAccuracy } from "./accuracy";
+import { explainMove, type Explanation } from "./explain";
 
 export interface MoveAnalysis {
   ply: number;
@@ -23,6 +24,7 @@ export interface MoveAnalysis {
   nodes: number;
   accuracy: number;
   notes: string[];
+  explanation: Explanation;
 }
 
 export interface GameAnalysis {
@@ -111,6 +113,11 @@ export async function analyzeGame(
       legalMoveCount: legalCount,
     });
 
+    const explanation = explainMove({
+      ctx: { fenBefore, fenAfter: fenAfterMove, mover, san: m.san, from: m.from, to: m.to, pvAfter: after.lines.find((l) => l.multipv === 1)?.pv },
+      category: cls.category, loss: cls.loss, evalAfter, bestMove: before.bestMove ?? null, bestSan: m.san === (bestLine?.pv[0] ?? "") ? m.san : null,
+      pv: bestLine?.pv ?? [], alternatives: linesBefore.filter((l) => l.multipv > 1),
+    });
     moves.push({
       ply: i + 1,
       color,
@@ -129,6 +136,7 @@ export async function analyzeGame(
       nodes: before.lines.find((l) => l.multipv === 1)?.nodes ?? 0,
       accuracy: moveAccuracy(cls.loss),
       notes: cls.notes,
+      explanation,
     });
     // sign of loss is from mover POV (computed in classify)
     sanHistory.push(m.san);

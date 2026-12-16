@@ -263,6 +263,7 @@ export default function AnalysisPage() {
                     arrows={arrows}
                     playable={false}
                     lastMove={ply > 0 && replay && variantPath.length === 0 ? [replay.moves[ply - 1].from, replay.moves[ply - 1].to] : null}
+                    annotations={currentMove ? Object.fromEntries((currentMove.explanation.motifs.flatMap((m) => m.squares ?? [])).map((sq) => [sq, "green"])) : {}}
                   />
                 )}
               </div>
@@ -334,21 +335,53 @@ export default function AnalysisPage() {
               </div>
             </div>
 
-            {currentMove && (
-              <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-2 text-sm">
-                <div className="font-semibold">{formatSan(currentMove.san, lang)} — {categoryStyle(currentMove.category).label}</div>
-                <div className="text-xs text-[var(--fg2)]">Perte : {(currentMove.loss / 100).toFixed(2)} · Profondeur {currentMove.depth} · {currentMove.nodes.toLocaleString("fr-FR")} nœuds</div>
-                {currentMove.bestMove && <div className="mt-1 text-xs">Meilleur coup : <span className="mono">{currentMove.bestMove}</span></div>}
-                {currentMove.pv.length > 0 && <div className="mono mt-1 text-xs text-[var(--fg2)]">{currentMove.pv.join(" ")}</div>}
-                {currentMove.alternatives.length > 0 && (
-                  <div className="mt-1 text-xs">
-                    {currentMove.alternatives.map((a) => (
-                      <div key={a.multipv} className="mono text-[var(--fg2)]">{a.multipv}. {formatScore(a.score)} {a.pv.join(" ")}</div>
-                    ))}
+            {currentMove && (() => {
+              const ex = currentMove.explanation;
+              return (
+                <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-2 text-sm">
+                  <div className="font-semibold">
+                    Coup joué : {formatSan(ex.san, lang)} — <span style={{ color: categoryStyle(ex.category).color }}>{ex.categoryLabel}</span>
                   </div>
-                )}
-              </div>
-            )}
+                  <div className="text-xs text-[var(--fg2)]">Évaluation : {formatScore(ex.evalAfter)} · Perte : {(currentMove.loss / 100).toFixed(2)} · Profondeur {currentMove.depth} · {currentMove.nodes.toLocaleString("fr-FR")} nœuds</div>
+                  {ex.bestAlternative && <div className="mt-1 text-xs">Meilleur coup : <span className="mono">{ex.bestAlternative}</span></div>}
+                  <div className="mt-2 text-xs font-semibold">Pourquoi ce coup ?</div>
+                  <ul className="list-disc pl-4 text-xs">
+                    {ex.why.map((w, i) => <li key={i}>{w}</li>)}
+                  </ul>
+                  <div className="mt-2 text-xs font-semibold">Points positifs</div>
+                  <ul className="list-disc pl-4 text-xs">
+                    {(ex.positives.length ? ex.positives : ["Aucun point positif saillant détecté."]).map((w, i) => <li key={i}>{w}</li>)}
+                  </ul>
+                  <div className="mt-2 text-xs font-semibold">Points négatifs</div>
+                  <ul className="list-disc pl-4 text-xs">
+                    {(ex.negatives.length ? ex.negatives : ["Aucun point négatif détecté."]).map((w, i) => <li key={i}>{w}</li>)}
+                  </ul>
+                  {ex.pv.length > 0 && (
+                    <>
+                      <div className="mt-2 text-xs font-semibold">Variante principale</div>
+                      <div className="mono text-xs text-[var(--fg2)]">{ex.pv.join(" ")}</div>
+                    </>
+                  )}
+                  {currentMove.alternatives.length > 0 && (
+                    <>
+                      <div className="mt-2 text-xs font-semibold">Variantes alternatives</div>
+                      {currentMove.alternatives.map((a) => (
+                        <div key={a.multipv} className="mono text-xs text-[var(--fg2)]">{a.multipv}. {formatScore(a.score)} {a.pv.join(" ")}</div>
+                      ))}
+                    </>
+                  )}
+                  <div className="mt-2 text-xs font-semibold">Conséquence stratégique</div>
+                  <p className="text-xs">{ex.strategic}</p>
+                  {ex.motifs.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {ex.motifs.map((m) => (
+                        <span key={m.id} title={m.detail} className="rounded bg-[var(--bg2)] px-1.5 py-0.5 text-[10px] text-[var(--fg2)]">{m.label}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-2 text-xs">
               <h2 className="mb-1 text-sm font-semibold">Variantes explorées</h2>
