@@ -12,9 +12,9 @@ export const lichessUserSchema = z.object({
   perfs: z.record(z.string(), z.object({ rating: z.number().optional(), games: z.number().optional() })).optional(),
   createdAt: z.number().optional(),
   seenAt: z.number().optional(),
-  playTime: z.number().optional(),
+  playTime: z.union([z.number(), z.object({ total: z.number().optional(), tv: z.number().optional() })]).optional(),
   count: z.object({ all: z.number().optional(), rated: z.number().optional(), ai: z.number().optional() }).optional(),
-});
+}).passthrough();
 
 export type LichessUser = z.infer<typeof lichessUserSchema>;
 
@@ -43,7 +43,7 @@ export function lichessGamesUrl(username: string, p: LichessExportParams): strin
   if (p.since) q.set("since", String(p.since));
   if (p.until) q.set("until", String(p.until));
   if (p.vs) q.set("vs", p.vs);
-  if (p.pgnInJson) q.set("pgnInJson", "true");
+  q.set("pgnInJson", "true");
   q.set("clocks", "false");
   q.set("evals", "false");
   q.set("opening", "true");

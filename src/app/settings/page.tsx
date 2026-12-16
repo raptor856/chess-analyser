@@ -26,10 +26,10 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-bold">Paramètres</h1>
         <div className="flex flex-col gap-3 rounded border border-[var(--border)] bg-[var(--panel)] p-4 text-sm">
           <label className="flex items-center justify-between gap-2">Profondeur d&apos;analyse
-            <input type="number" min={4} max={20} value={s.depth} onChange={(e) => setS({ ...s, depth: Number(e.target.value) })} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1" />
+            <input type="number" min={1} max={60} value={s.depth} onChange={(e) => setS({ ...s, depth: Math.max(1, Math.min(60, Math.round(Number(e.target.value) || 1))) })} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1" />
           </label>
           <label className="flex items-center justify-between gap-2">MultiPV (variantes principales)
-            <input type="number" min={1} max={5} value={s.multiPV} onChange={(e) => setS({ ...s, multiPV: Number(e.target.value) })} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1" />
+            <input type="number" min={1} max={10} value={s.multiPV} onChange={(e) => setS({ ...s, multiPV: Number(e.target.value) })} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1" />
           </label>
           <label className="flex items-center justify-between gap-2">Temps d&apos;analyse max (ms, vide = profondeur seule)
             <input type="number" min={100} value={s.movetime ?? ""} onChange={(e) => setS({ ...s, movetime: e.target.value ? Number(e.target.value) : null })} className="w-28 rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1" />

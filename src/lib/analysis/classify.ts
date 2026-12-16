@@ -40,17 +40,23 @@ export function cpForMover(score: Score, mover: "w" | "b"): number {
   return scoreToCpForLoss(scoreForMover(score, mover));
 }
 
+/** Clamp a White-POV score to a reasonable centipawn range for win-probability math. */
+export function cpForWinProb(score: Score, mover: "w" | "b"): number {
+  const s = scoreForMover(score, mover);
+  if (s.type === "cp") return Math.max(-1500, Math.min(1500, s.value));
+  // Mated side -> -1500; side delivering mate -> +1500 (slightly less for longer mates)
+  const sign = s.value > 0 ? 1 : -1;
+  const drop = Math.min(Math.abs(s.value), 20) * 10;
+  return sign * (1500 - drop);
+}
+
 export interface ClassifyInput {
-  /** FEN before the move */
   fenBefore: string;
-  /** SAN moves before the move, for book detection (includes the played move if desired) */
   sanHistoryBefore: string[];
   playedUci: string;
   playedSan: string;
   mover: "w" | "b";
-  /** Engine lines (White POV), sorted by multipv (1 = best) from position before move */
   linesBefore: { multipv: number; score: Score; pv: string[] }[];
-  /** Best score (White POV) after the played move, from mover's opponent analysis or reply */
   scoreAfter: Score;
   legalMoveCount: number;
   evalBefore?: Score;
@@ -60,7 +66,6 @@ export interface Classification {
   category: MoveCategory;
   /** Evaluation loss in centipawns from mover's POV, >= 0 */
   loss: number;
-  /** Reason details for UI/debug */
   notes: string[];
 }
 
@@ -72,34 +77,32 @@ export function classifyMove(input: ClassifyInput): Classification {
 
   const bestBefore = cpForMover(bestLine.score, mover);
   const after = cpForMover(scoreAfter, mover);
+  // When the played move is better than the engine's first line (deeper/alternate analysis), clamp to 0
   const loss = Math.max(0, bestBefore - after);
 
-  // Forced move (only one legal move) always gets "forced" unless it blunders? Spec wants a category.
   if (legalMoveCount === 1) {
     return { category: "forced", loss, notes: ["Seul coup légal"] };
   }
 
-  // Book move: still requires it not to lose material; book overrides only if low loss
   if (isBookPosition([...input.sanHistoryBefore, input.playedSan]) && loss <= THRESHOLDS.good) {
     return { category: "book", loss, notes: ["Coup de la théorie"] };
   }
 
-  // Brilliant: real sacrifice (SEE) + low loss + winning/non-losing eval + not just mate
-  if (loss <= THRESHOLDS.brilliantMaxLoss) {
+  // Brilliant: real sacrifice (SEE) + low loss + winning/non-losing eval, never only low loss
+  if (loss <= THRESHOLDS.brilliantMaxLoss && bestBefore < 9000) {
     const afterFen = fenAfter(fenBefore, input.playedUci);
     if (afterFen) {
       const dest = input.playedUci.slice(2, 4) as Parameters<typeof seeGain>[1];
       const opp = mover === "w" ? "b" : "w";
       const sacrifice = seeGain(afterFen, dest, opp);
-      const evalForMover = after;
-      if (sacrifice >= THRESHOLDS.brilliantMinSacrifice && evalForMover >= THRESHOLDS.brilliantMinEval && bestBefore < 9000) {
+      if (sacrifice >= THRESHOLDS.brilliantMinSacrifice && after >= THRESHOLDS.brilliantMinEval) {
         notes.push(`Sacrifice réel de ${sacrifice} cp`);
         return { category: "brilliant", loss, notes };
       }
     }
   }
 
-  // Unique: only one move that doesn't lose (gap to 2nd best >= uniqueGap) and played the best
+  // Unique: played the best move, only one move keeps the evaluation (gap >= uniqueGap)
   if (loss <= THRESHOLDS.best && linesBefore.length >= 2) {
     const second = linesBefore.find((l) => l.multipv === 2);
     if (second) {
@@ -112,15 +115,14 @@ export function classifyMove(input: ClassifyInput): Classification {
     }
   }
 
-  // Exact best move (same UCI as engine PV[0]) or zero loss
   if (bestLine.pv[0] === playedUci || loss <= THRESHOLDS.best) {
     return { category: "best", loss, notes: ["Meilleur coup du moteur"] };
   }
   if (loss <= THRESHOLDS.excellent) return { category: "excellent", loss, notes };
   if (loss <= THRESHOLDS.veryGood) return { category: "veryGood", loss, notes };
   if (loss <= THRESHOLDS.good) return { category: "good", loss, notes };
-  if (loss < THRESHOLDS.mistake) return { category: "inaccuracy", loss, notes };
-  if (loss < THRESHOLDS.blunder) return { category: "mistake", loss, notes };
+  if (loss <= THRESHOLDS.inaccuracy) return { category: "inaccuracy", loss, notes };
+  if (loss <= THRESHOLDS.mistake) return { category: "mistake", loss, notes };
   return { category: "blunder", loss, notes };
 }
 

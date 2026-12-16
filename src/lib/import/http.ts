@@ -19,10 +19,15 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function fetchWithRetry(url: string, opts: FetchOptions = {}): Promise<Response> {
   const { attempts = 3, retryDelayMs = 1500, fetchImpl = fetch, ...init } = opts;
+  const fetchWithTimeout = async (url: string, o: RequestInit) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    try { return await fetchImpl(url, { ...o, signal: o.signal ?? ctrl.signal }); } finally { clearTimeout(timer); }
+  };
   let lastErr: unknown;
   for (let i = 0; i < attempts; i++) {
     try {
-      const res = await fetchImpl(url, init);
+      const res = await fetchWithTimeout(url, init);
       if (res.status === 429) {
         if (i === attempts - 1) throw new HttpError(429, "Limite de débit atteinte (429), réessayez plus tard");
         const retryAfter = Number(res.headers.get("Retry-After"));

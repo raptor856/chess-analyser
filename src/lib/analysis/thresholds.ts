@@ -3,17 +3,17 @@ export const THRESHOLDS = {
   /** Perte maximale (cp) pour "meilleur coup" si le coup joué est le coup du moteur */
   best: 0,
   /** Perte max (cp) pour "excellent" */
-  excellent: 25,
+  excellent: 15,
   /** Perte max (cp) pour "très bon" */
-  veryGood: 50,
+  veryGood: 40,
   /** Perte max (cp) pour "bon" */
-  good: 100,
-  /** Perte min (cp) pour "imprécision" */
-  inaccuracy: 100,
-  /** Perte min (cp) pour "erreur" */
-  mistake: 200,
-  /** Perte min (cp) pour "grosse erreur" */
-  blunder: 400,
+  good: 80,
+  /** Perte max (cp) pour "imprécision" (au-delà : erreur) */
+  inaccuracy: 150,
+  /** Perte max (cp) pour "erreur" (au-delà : grosse erreur) */
+  mistake: 300,
+  /** Perte min (cp) pour "grosse erreur" (alias explicite) */
+  blunder: 300,
   /** Perte max (cp) d'un coup brillant */
   brilliantMaxLoss: 20,
   /** Matériel sacrifié minimal (centipions) pour un coup brillant */
@@ -24,7 +24,7 @@ export const THRESHOLDS = {
   uniqueGap: 100,
   /** Perte maximale (cp) pour que le meilleur coup soit considéré comme "seul coup qui ne perd pas" */
   uniqueMaxLoss: 50,
-  /** Constante de la formule d'accuracy : accuracy = 100 * exp(-perte / k) */
+  /** Alias conservé pour la compatibilité de la formule d'accuracy simplifiée */
   accuracyK: 200,
 } as const;
 

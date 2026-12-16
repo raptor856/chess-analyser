@@ -35,8 +35,10 @@ const archivesSchema = z.object({ archives: z.array(z.string()) });
 export type ChessComProfile = z.infer<typeof chessComProfileSchema>;
 export type ChessComGame = z.infer<typeof chessComGameSchema>;
 
+const HEADERS = { Accept: "application/json" };
+
 export async function getChessComProfile(username: string, opts?: FetchOptions): Promise<ChessComProfile> {
-  const data = await fetchJson<unknown>(`${BASE}/player/${encodeURIComponent(username.toLowerCase())}`, opts);
+  const data = await fetchJson<unknown>(`${BASE}/player/${encodeURIComponent(username.toLowerCase())}`, { headers: HEADERS, ...opts });
   return chessComProfileSchema.parse(data);
 }
 
@@ -45,7 +47,7 @@ export async function getChessComStats(username: string, opts?: FetchOptions): P
 }
 
 export async function getChessComArchives(username: string, opts?: FetchOptions): Promise<string[]> {
-  const data = await fetchJson<unknown>(`${BASE}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`, opts);
+  const data = await fetchJson<unknown>(`${BASE}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`, { headers: HEADERS, ...opts });
   return archivesSchema.parse(data).archives;
 }
 
@@ -128,6 +130,6 @@ export async function getChessComMonthlyGames(archiveUrl: string, opts?: FetchOp
 export async function fetchChessComGamesByMonth(username: string, year: number, month: number, opts?: FetchOptions): Promise<ChessComGame[]> {
   const mm = String(month).padStart(2, "0");
   const url = `${BASE}/player/${encodeURIComponent(username.toLowerCase())}/games/${year}/${mm}`;
-  const res = await fetchWithRetry(url, { ...opts, headers: { Accept: "application/json", ...(opts?.headers ?? {}) } });
+  const res = await fetchWithRetry(url, { ...opts, headers: { ...HEADERS, ...(opts?.headers ?? {}) } });
   return chessComGamesSchema.parse(await res.json()).games;
 }

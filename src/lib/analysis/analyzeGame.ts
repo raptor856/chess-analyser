@@ -2,8 +2,8 @@ import { Chess } from "chess.js";
 import type { Engine } from "@/lib/engine/worker";
 import { getCached, setCached } from "@/lib/engine/cache";
 import type { EngineLine, Score } from "@/lib/engine/uci";
-import { classifyMove, type MoveCategory } from "./classify";
-import { moveAccuracy } from "./accuracy";
+import { classifyMove, cpForWinProb, type MoveCategory } from "./classify";
+import { moveAccuracyFromEvals } from "./accuracy";
 import { explainMove, type Explanation } from "./explain";
 
 export interface MoveAnalysis {
@@ -178,6 +178,8 @@ export async function analyzeGame(
       alternatives: linesBefore.filter((l) => l.multipv > 1),
     });
 
+    const accuracy = moveAccuracyFromEvals(cpForWinProb(evalBefore, mover), cpForWinProb(evalAfter, mover));
+
     const move: MoveAnalysis = {
       ply: i + 1,
       moveNumber: Math.floor(i / 2) + 1,
@@ -198,7 +200,7 @@ export async function analyzeGame(
       nodes: bestLine?.nodes ?? 0,
       nps: bestLine?.nps ?? 0,
       timeMs: bestLine?.time ?? 0,
-      accuracy: moveAccuracy(cls.loss),
+      accuracy,
       notes: cls.notes,
       explanation,
     };
@@ -207,11 +209,14 @@ export async function analyzeGame(
     sanHistory.push(m.san);
   }
 
-  const avg = (arr: number[]) => (arr.length ? arr.reduce((s, l) => s + moveAccuracy(l), 0) / arr.length : null);
+  const avgAcc = (color: "w" | "b") => {
+    const arr = moves.filter((m) => m.color === color).map((m) => m.accuracy);
+    return arr.length ? arr.reduce((s, x) => s + x, 0) / arr.length : null;
+  };
   return {
     moves,
-    whiteAccuracy: avg(moves.filter((m) => m.color === "w").map((m) => m.loss)),
-    blackAccuracy: avg(moves.filter((m) => m.color === "b").map((m) => m.loss)),
+    whiteAccuracy: avgAcc("w"),
+    blackAccuracy: avgAcc("b"),
     whiteSummary,
     blackSummary,
     params: opts,

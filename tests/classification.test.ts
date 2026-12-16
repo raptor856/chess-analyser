@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Chess } from "chess.js";
 import { classifyMove, cpForMover, scoreToCpForLoss, fenAfter } from "@/lib/analysis/classify";
-import { moveAccuracy, playerAccuracy } from "@/lib/analysis/accuracy";
+import { moveAccuracy, playerAccuracy, winPercentFromCp, moveAccuracyFromEvals } from "@/lib/analysis/accuracy";
 import { seeGain } from "@/lib/analysis/see";
 
 describe("score normalization helpers", () => {
@@ -99,10 +99,15 @@ describe("move classification", () => {
 });
 
 describe("accuracy", () => {
-  it("computes per-move and player accuracy", () => {
-    expect(moveAccuracy(0)).toBe(100);
-    expect(moveAccuracy(200)).toBeCloseTo(100 * Math.E ** -1, 5);
+  it("computes per-move and player accuracy (win-probability based)", () => {
+    expect(moveAccuracy(0)).toBeGreaterThan(99.9);
+    expect(moveAccuracy(0)).toBeLessThanOrEqual(100);
+    expect(moveAccuracy(200)).toBeLessThan(60);
+    expect(moveAccuracy(200)).toBeGreaterThan(30);
+    expect(moveAccuracy(1000)).toBeLessThan(moveAccuracy(200));
+    expect(winPercentFromCp(0)).toBeCloseTo(50, 5);
+    expect(winPercentFromCp(500)).toBeGreaterThan(winPercentFromCp(100));
     expect(playerAccuracy([])).toBeNull();
-    expect(playerAccuracy([0, 0])).toBe(100);
+    expect(playerAccuracy([0, 0])).toBeGreaterThan(99.9);
   });
 });

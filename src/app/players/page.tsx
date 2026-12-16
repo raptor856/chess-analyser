@@ -91,8 +91,9 @@ export default function PlayersPage() {
         setStatus(`Profil trouvé : ${user.username}`);
       }
     } catch (e) {
-      setStatus(`Erreur : ${e instanceof Error ? e.message : String(e)}`);
-      toast("error", e instanceof Error ? e.message : "Erreur réseau");
+      const msg = humanError(e);
+      setStatus(`Erreur : ${msg}`);
+      toast("error", msg);
     } finally { setBusy(false); }
   }
 
@@ -136,8 +137,9 @@ export default function PlayersPage() {
       }
       setStatus("Parties chargées");
     } catch (e) {
-      setStatus(`Erreur : ${e instanceof Error ? e.message : String(e)}`);
-      toast("error", e instanceof Error ? e.message : "Erreur lors du chargement");
+      const msg = humanError(e);
+      setStatus(`Erreur : ${msg}`);
+      toast("error", msg);
     } finally { setBusy(false); }
   }
 
@@ -346,4 +348,10 @@ export default function PlayersPage() {
       </main>
     </AppShell>
   );
+}
+
+function humanError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e);
+  if (/failed to fetch|networkerror|load failed/i.test(raw)) return "Réseau / API inaccessible (blocage navigateur, anti-bot ou hors-ligne). Vérifiez le pseudonyme ou réessayez.";
+  return raw;
 }

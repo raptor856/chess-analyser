@@ -296,9 +296,9 @@ export default function PositionPage() {
               </label>
             )}
             <label className="flex flex-wrap items-center gap-2 text-xs">Profondeur
-              <input type="number" min={4} max={20} value={depth} onChange={(e) => setDepth(Number(e.target.value))} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+              <input type="number" min={1} max={60} value={depth} onChange={(e) => setDepth(clampDepth(Number(e.target.value)))} className="w-14 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
               MultiPV
-              <input type="number" min={1} max={5} value={multiPV} onChange={(e) => setMultiPV(Number(e.target.value))} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
+              <input type="number" min={1} max={10} value={multiPV} onChange={(e) => setMultiPV(Math.max(1, Math.min(10, Math.round(Number(e.target.value) || 1))))} className="w-12 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
               Temps max (ms)
               <input type="number" min={100} placeholder="—" value={movetime ?? ""} onChange={(e) => setMovetime(e.target.value ? Number(e.target.value) : null)} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
             </label>
@@ -404,3 +404,5 @@ function compressRow(row: string[]): string {
   if (empty) out += empty;
   return out;
 }
+
+function clampDepth(v: number): number { return Number.isFinite(v) ? Math.max(1, Math.min(60, Math.round(v))) : 12; }
