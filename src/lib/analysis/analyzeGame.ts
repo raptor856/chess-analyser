@@ -72,7 +72,20 @@ export interface PositionAnalysis {
   lines: EngineLine[];
 }
 
+function terminalEvaluation(fen: string): EngineLine[] | null {
+  const c = new Chess(fen);
+  if (!c.isGameOver()) return null;
+  if (c.isCheckmate()) {
+    // Side to move is mated. Score is White-POV: mate value sign follows the winner.
+    const whiteWon = c.turn() === "b";
+    return [{ multipv: 1, depth: 0, nodes: 0, nps: 0, time: 0, score: { type: "mate", value: whiteWon ? 1 : -1 }, pv: [] }];
+  }
+  return [{ multipv: 1, depth: 0, nodes: 0, nps: 0, time: 0, score: { type: "cp", value: 0 }, pv: [] }];
+}
+
 async function analyzePosition(engine: Engine, fen: string, opts: AnalyzeParams): Promise<PositionAnalysis> {
+  const terminal = terminalEvaluation(fen);
+  if (terminal) return { bestMove: null, lines: terminal };
   const hit = await getCached(fen, opts);
   if (hit) return { bestMove: hit.bestMove, lines: hit.lines };
   const turn = fen.split(" ")[1] === "b" ? "b" : "w";
@@ -173,7 +186,7 @@ export async function analyzeGame(
       loss: cls.loss,
       evalAfter,
       bestMove: before.bestMove ?? null,
-      bestSan: m.san === (bestLine?.pv[0] ?? "") ? m.san : null,
+      bestSan: (() => { const uci = before.bestMove ?? bestLine?.pv[0]; if (!uci) return null; const c = new Chess(fenBefore); try { const mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as never }); return mv ? mv.san : null; } catch { return null; } })(),
       pv: bestLine?.pv ?? [],
       alternatives: linesBefore.filter((l) => l.multipv > 1),
     });

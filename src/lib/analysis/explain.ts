@@ -114,7 +114,11 @@ export function explainMove(input: ExplainInput): Explanation {
   else if (category === "inaccuracy") negatives.push(`Imprécision : perte de ${(loss / 100).toFixed(2)} par rapport au meilleur coup.`);
 
   // Positives (proven only)
-  if (loss <= 25) positives.push("Coup très précis selon Stockfish.");
+  const isMate = motifs.some((m) => m.id === "mate");
+  const mateEval = evalAfter.type === "mate" && (evalAfter.value > 0) === (ctx.mover === "w");
+  if (isMate) positives.push("Échec et mat : la partie se termine immédiatement.");
+  if (mateEval && !isMate) positives.push("Force le mat selon Stockfish.");
+  if (loss <= 15) positives.push("Coup très précis selon Stockfish.");
   if (motifs.some((m) => m.id === "development")) positives.push("Développement naturel.");
   if (motifs.some((m) => m.id === "centerControl")) positives.push("Contribution au contrôle du centre.");
   if (motifs.some((m) => m.id === "castled" || m.id === "castling")) positives.push("Roi mis en sécurité.");
@@ -123,10 +127,11 @@ export function explainMove(input: ExplainInput): Explanation {
   if (forMoverCp > 0 && loss <= 50) positives.push("Améliore l'évaluation du joueur au trait.");
   if (motifs.some((m) => m.id === "fork" || m.id === "pin" || m.id === "skewer" || m.id === "doubleAttack")) positives.push("Gagne du matériel ou crée une menace tactique directe.");
 
-  // Negatives (proven only)
+  // Negatives (proven only); a mating / winning forced line has no negative side effects
+  const quietNegatives = !(isMate || mateEval);
   for (const m of motifs) {
     if (m.id === "hanging") negatives.push(m.detail);
-    else if (NEGATIVE_BY_MOTIF[m.id]) negatives.push(NEGATIVE_BY_MOTIF[m.id]);
+    else if (NEGATIVE_BY_MOTIF[m.id] && (quietNegatives || ["inCheck", "exposedKing"].includes(m.id))) negatives.push(NEGATIVE_BY_MOTIF[m.id]);
   }
   if (bestSan && bestSan !== ctx.san && loss > 25) negatives.push(`Le meilleur coup selon Stockfish était ${bestSan}.`);
 
