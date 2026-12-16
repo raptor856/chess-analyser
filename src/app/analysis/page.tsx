@@ -17,7 +17,7 @@ import {
   analyzeGame, replayPgn, type GameAnalysis, type MoveAnalysis, type AnalyzeProgress,
 } from "@/lib/analysis/analyzeGame";
 import { CATEGORY_LABELS, type MoveCategory } from "@/lib/analysis/classify";
-import { getEngine } from "@/lib/engine/worker";
+import { getEngine, getEnginePool } from "@/lib/engine/worker";
 import { formatScore, scoreToCp, type EngineLine, type Score } from "@/lib/engine/uci";
 import { formatSan, type NotationLang } from "@/lib/chess/notation";
 import { parsePgnText, exportAnnotatedPgn } from "@/lib/import/pgn";
@@ -79,8 +79,8 @@ export default function AnalysisPage() {
   const [lang, setLang] = useState<NotationLang>("fr");
   const [autoplay, setAutoplay] = useState(false);
   const [autoplaySpeed, setAutoplaySpeed] = useState(900);
-  const [depth, setDepth] = useState(11);
-  const [multiPV, setMultiPV] = useState(3);
+  const [depth, setDepth] = useState(25);
+  const [multiPV, setMultiPV] = useState(2);
   const [movetime, setMovetime] = useState<number | null>(null);
   const [abort, setAbort] = useState<AbortController | null>(null);
   const [variants, setVariants] = useState<VariantNode[]>([]);
@@ -298,21 +298,22 @@ export default function AnalysisPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ply, activeVariantId, variantPly]);
 
-  async function runGameAnalysis() {
+  async function runGameAnalysis(depthOverride?: number) {
     if (!game || !replay) return;
-    if (depth > 20 && !movetime) {
-      const ok = typeof window !== "undefined" ? window.confirm(`Profondeur ${depth} sans limite de temps : Stockfish mono-thread peut prendre plusieurs minutes à heures sur une partie entière. Continuer ?`) : true;
+    const useDepth = depthOverride ?? depth;
+    if (useDepth > 30 && !movetime) {
+      const ok = typeof window !== "undefined" ? window.confirm(`Profondeur ${useDepth} sans limite de temps : l'analyse peut prendre longtemps. Continuer ?`) : true;
       if (!ok) return;
     }
     const ctrl = new AbortController();
     setAbort(ctrl);
-    setAnalysis(null);
+    if (!depthOverride) setAnalysis(null);
     setStatus("Analyse en cours…");
     setAutoplay(false);
     stopLive();
     setProgress({ done: 0, total: mainMoves.length, fen: mainFens[0], ratio: 0, etaMs: null });
     try {
-      const res = await analyzeGame(game.pgn, getEngine(), { depth, multiPV, movetime: movetime ?? undefined }, {
+      const res = await analyzeGame(game.pgn, getEnginePool(), { depth: useDepth, multiPV, movetime: movetime ?? undefined }, {
         signal: ctrl.signal,
         onProgress: (p) => setProgress(p),
       });
@@ -339,6 +340,7 @@ export default function AnalysisPage() {
   function cancelAnalysis() {
     abort?.abort();
     getEngine().stop();
+    getEnginePool().stopAll();
   }
 
   async function analyzeBatch() {
@@ -356,7 +358,7 @@ export default function AnalysisPage() {
         setStatus(`Analyse en lot (${done + 1}/${pending.length}) : ${g.white ?? "?"} vs ${g.black ?? "?"}`);
         let r;
         try { r = replayPgn(g.pgn); } catch { continue; }
-        const res = await analyzeGame(g.pgn, getEngine(), { depth, multiPV, movetime: movetime ?? undefined }, {
+        const res = await analyzeGame(g.pgn, getEnginePool(), { depth, multiPV, movetime: movetime ?? undefined }, {
           signal: ctrl.signal,
           onProgress: (p) => setProgress({ ...p, ratio: (done + p.ratio) / pending.length }),
         });
@@ -524,7 +526,7 @@ export default function AnalysisPage() {
           <label className="flex items-center gap-1 text-xs" title="Limite de temps par position (ms). Prioritaire sur la profondeur quand atteinte.">Temps max/pos (ms)
             <NumberField ariaLabel="Temps max par position" min={100} max={3600000} allowEmpty placeholder="—" value={movetime} onChange={(v) => setMovetime(v)} className="w-20 rounded border border-[var(--border)] bg-[var(--bg2)] px-1 py-0.5" />
           </label>
-          <Button onClick={runGameAnalysis} disabled={!game || !!abort} data-testid="analyze-game">Analyser la partie</Button>
+          <Button onClick={() => void runGameAnalysis()} disabled={!game || !!abort} data-testid="analyze-game">Analyser la partie</Button>
           {abort && <Button variant="destructive" onClick={cancelAnalysis}>Annuler</Button>}
           <Button variant="secondary" onClick={() => currentFen && void runLiveAnalysis(currentFen)} disabled={!currentFen || analyzingPos || !!abort} data-testid="analyze-position">Analyser la position</Button>
           <Button variant="secondary" onClick={analyzeBatch} disabled={!!abort || games.length === 0}>Analyse en lot</Button>
@@ -632,6 +634,26 @@ export default function AnalysisPage() {
 
           {/* Panneau droit */}
           <aside className="flex flex-col gap-3">
+            <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-3 text-sm" data-testid="power-panel">
+              <h2 className="text-sm font-semibold">Puissance d&apos;analyse</h2>
+              <div className="mt-1 text-xs text-[var(--fg2)]">
+                Profondeur actuelle : <span className="mono font-semibold text-[var(--fg)]">{analysis?.params.depth ?? depth}</span>
+                {analysis ? " (dernière analyse enregistrée)" : ""}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="secondary" disabled={!game || !!abort} onClick={async () => {
+                  const next = Math.min(60, Math.max(depth, analysis?.params.depth ?? depth) + 1);
+                  setDepth(next);
+                  await runGameAnalysis(next);
+                }} data-testid="power-plus-1">
+                  +1 profondeur
+                </Button>
+                <Button size="sm" disabled={!game || !!abort} onClick={() => void runGameAnalysis()} data-testid="power-analyze-25">
+                  Analyser (prof. {depth})
+                </Button>
+              </div>
+              <p className="mt-1 text-[10px] text-[var(--fg2)]">Analyse initiale rapide à 25, puis +1 à la demande pour renforcer les positions. Les résultats sont mis en cache.</p>
+            </div>
             <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-2">
               <div className="mb-1 flex items-center justify-between">
                 <h2 className="text-sm font-semibold">Coups</h2>

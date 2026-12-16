@@ -16,7 +16,6 @@ export interface MoveAnalysis {
   fenAfter: string;
   evalBefore: Score;
   evalAfter: Score;
-  /** best move suggested by the engine before the move (UCI) */
   bestMove: string | null;
   pv: string[];
   alternatives: { multipv: number; score: Score; pv: string[] }[];
@@ -53,10 +52,18 @@ export interface AnalyzeProgress {
   done: number;
   total: number;
   fen: string;
-  /** 0..1 */
   ratio: number;
-  /** null when the total time is unknown */
   etaMs: number | null;
+}
+
+/** Minimal analyzer contract implemented by both Engine and EnginePool. */
+export interface Analyzer {
+  analyze(fen: string, turn: "w" | "b", opts: { depth?: number; movetime?: number; multiPV?: number; allowed?: string[] }): Promise<{
+    bestMove: string | null;
+    lines: EngineLine[];
+    finalLines: EngineLine[];
+  }>;
+  size?: number;
 }
 
 export const CATEGORY_KEYS: MoveCategory[] = [
@@ -76,20 +83,20 @@ function terminalEvaluation(fen: string): EngineLine[] | null {
   const c = new Chess(fen);
   if (!c.isGameOver()) return null;
   if (c.isCheckmate()) {
-    // Side to move is mated. Score is White-POV: mate value sign follows the winner.
     const whiteWon = c.turn() === "b";
     return [{ multipv: 1, depth: 0, nodes: 0, nps: 0, time: 0, score: { type: "mate", value: whiteWon ? 1 : -1 }, pv: [] }];
   }
   return [{ multipv: 1, depth: 0, nodes: 0, nps: 0, time: 0, score: { type: "cp", value: 0 }, pv: [] }];
 }
 
-async function analyzePosition(engine: Engine, fen: string, opts: AnalyzeParams): Promise<PositionAnalysis> {
+async function analyzePosition(engine: Analyzer, fen: string, opts: AnalyzeParams): Promise<PositionAnalysis> {
   const terminal = terminalEvaluation(fen);
   if (terminal) return { bestMove: null, lines: terminal };
   const hit = await getCached(fen, opts);
   if (hit) return { bestMove: hit.bestMove, lines: hit.lines };
   const turn = fen.split(" ")[1] === "b" ? "b" : "w";
   const res = await engine.analyze(fen, turn, opts);
+  if (!res.finalLines || res.finalLines.length === 0) return { bestMove: res.bestMove, lines: [] };
   await setCached(fen, opts, res.bestMove, res.finalLines);
   return { bestMove: res.bestMove, lines: res.finalLines };
 }
@@ -107,35 +114,20 @@ export function replayPgn(pgn: string) {
   return { history, fens };
 }
 
-export async function analyzeGame(
-  pgn: string,
-  engine: Engine,
-  opts: AnalyzeParams = { depth: 12, multiPV: 3 },
-  hooks?: { onProgress?: (p: AnalyzeProgress) => void; signal?: AbortSignal }
-): Promise<GameAnalysis> {
+function bestSanFor(fenBefore: string, uci: string | null | undefined): string | null {
+  if (!uci) return null;
+  const c = new Chess(fenBefore);
+  try {
+    const mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as never });
+    return mv ? mv.san : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildAnalysis(pgn: string, positions: PositionAnalysis[], opts: AnalyzeParams): GameAnalysis {
   const { history, fens } = replayPgn(pgn);
   const total = history.length;
-  const onProgress = hooks?.onProgress;
-  const started = Date.now();
-  const positions: PositionAnalysis[] = [];
-
-  // Analyze every position once: position i is "before move i+1" and "after move i".
-  for (let i = 0; i <= total; i++) {
-    if (hooks?.signal?.aborted) throw new DOMException("Analyse annulée", "AbortError");
-    const pos = await analyzePosition(engine, fens[i], opts);
-    positions.push(pos);
-    const elapsed = Date.now() - started;
-    const ratio = i / Math.max(1, total);
-    onProgress?.({
-      done: i,
-      total,
-      fen: fens[i],
-      ratio,
-      etaMs: i > 0 ? Math.round((elapsed / i) * (total - i)) : null,
-    });
-  }
-  if (hooks?.signal?.aborted) throw new DOMException("Analyse annulée", "AbortError");
-
   const sanHistory: string[] = [];
   const moves: MoveAnalysis[] = [];
   const whiteSummary = emptySummary();
@@ -186,14 +178,14 @@ export async function analyzeGame(
       loss: cls.loss,
       evalAfter,
       bestMove: before.bestMove ?? null,
-      bestSan: (() => { const uci = before.bestMove ?? bestLine?.pv[0]; if (!uci) return null; const c = new Chess(fenBefore); try { const mv = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as never }); return mv ? mv.san : null; } catch { return null; } })(),
+      bestSan: bestSanFor(fenBefore, before.bestMove ?? bestLine?.pv[0]),
       pv: bestLine?.pv ?? [],
       alternatives: linesBefore.filter((l) => l.multipv > 1),
     });
 
     const accuracy = moveAccuracyFromEvals(cpForWinProb(evalBefore, mover), cpForWinProb(evalAfter, mover));
 
-    const move: MoveAnalysis = {
+    moves.push({
       ply: i + 1,
       moveNumber: Math.floor(i / 2) + 1,
       color: mover,
@@ -216,8 +208,7 @@ export async function analyzeGame(
       accuracy,
       notes: cls.notes,
       explanation,
-    };
-    moves.push(move);
+    });
     (mover === "w" ? whiteSummary : blackSummary)[cls.category]++;
     sanHistory.push(m.san);
   }
@@ -236,3 +227,68 @@ export async function analyzeGame(
     analyzedAt: Date.now(),
   };
 }
+
+export async function analyzeGame(
+  pgn: string,
+  engine: Analyzer,
+  opts: AnalyzeParams = { depth: 25, multiPV: 2 },
+  hooks?: { onProgress?: (p: AnalyzeProgress) => void; signal?: AbortSignal }
+): Promise<GameAnalysis> {
+  const { fens } = replayPgn(pgn);
+  const total = fens.length - 1;
+  const onProgress = hooks?.onProgress;
+  const started = Date.now();
+  const positions: PositionAnalysis[] = new Array(total + 1);
+  let cursor = 0;
+  let done = 0;
+  const concurrency = Math.max(1, Math.min(engine.size ?? 1, total + 1));
+
+  async function worker() {
+    for (;;) {
+      const i = cursor++;
+      if (i > total) return;
+      if (hooks?.signal?.aborted) throw new DOMException("Analyse annulée", "AbortError");
+      positions[i] = await analyzePosition(engine, fens[i], opts);
+      if (hooks?.signal?.aborted) throw new DOMException("Analyse annulée", "AbortError");
+      done++;
+      const elapsed = Date.now() - started;
+      onProgress?.({
+        done,
+        total: total + 1,
+        fen: fens[i],
+        ratio: done / Math.max(1, total + 1),
+        etaMs: done > 0 ? Math.round((elapsed / done) * (total + 1 - done)) : null,
+      });
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  return buildAnalysis(pgn, positions, opts);
+}
+
+/** Reconstruct PositionAnalysis entries from a stored analysis so a shallow refine can reuse them. */
+export function positionsFromAnalysis(analysis: GameAnalysis, fens: string[]): PositionAnalysis[] {
+  const total = analysis.moves.length;
+  const out: PositionAnalysis[] = [];
+  for (let i = 0; i <= total; i++) {
+    if (i === total) {
+      const last = analysis.moves[i - 1];
+      out.push({
+        bestMove: null,
+        lines: last ? [{ multipv: 1, depth: last.depth, seldepth: last.seldepth, nodes: last.nodes, nps: last.nps, time: last.timeMs, score: last.evalAfter, pv: [] }] : [],
+      });
+    } else {
+      const m = analysis.moves[i];
+      out.push({
+        bestMove: m.bestMove,
+        lines: [
+          { multipv: 1, depth: m.depth, seldepth: m.seldepth, nodes: m.nodes, nps: m.nps, time: m.timeMs, score: m.evalBefore, pv: m.pv },
+          ...m.alternatives.map((a) => ({ multipv: a.multipv, depth: m.depth, nodes: 0, nps: 0, time: 0, score: a.score, pv: a.pv })),
+        ],
+      });
+    }
+  }
+  void fens;
+  return out;
+}
+
+export { analyzePosition };

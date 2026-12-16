@@ -6,7 +6,7 @@ export interface AppSettings {
   theme: "dark" | "light" | "system";
 }
 
-export const DEFAULT_SETTINGS: AppSettings = { depth: 12, multiPV: 3, movetime: null, notation: "fr", theme: "system" };
+export const DEFAULT_SETTINGS: AppSettings = { depth: 25, multiPV: 2, movetime: null, notation: "fr", theme: "system" };
 
 const KEY = "uca-settings";
 

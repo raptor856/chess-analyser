@@ -130,3 +130,59 @@ export function getEngine(): Engine {
   if (!shared) shared = new Engine();
   return shared;
 }
+
+/**
+ * Pool of independent Stockfish workers used to analyse many positions in parallel.
+ * Each worker owns its WASM instance; analysis calls are queued per worker.
+ */
+export class EnginePool {
+  readonly size: number;
+  private engines: Engine[];
+  private idle: Engine[];
+  private waiters: ((e: Engine) => void)[] = [];
+
+  constructor(size: number) {
+    this.size = Math.max(1, size);
+    this.engines = Array.from({ length: this.size }, () => new Engine());
+    this.idle = [...this.engines];
+  }
+
+  private acquire(): Promise<Engine> {
+    const e = this.idle.shift();
+    if (e) return Promise.resolve(e);
+    return new Promise((resolve) => this.waiters.push(resolve));
+  }
+
+  private release(e: Engine) {
+    const w = this.waiters.shift();
+    if (w) w(e);
+    else this.idle.push(e);
+  }
+
+  async analyze(fen: string, turn: Side, opts: AnalyzeOptions): Promise<AnalyzeResult> {
+    const engine = await this.acquire();
+    try {
+      return await engine.analyze(fen, turn, opts);
+    } finally {
+      this.release(engine);
+    }
+  }
+
+  stopAll() {
+    for (const e of this.engines) e.stop();
+  }
+
+  destroy() {
+    for (const e of this.engines) e.destroy();
+  }
+}
+
+let sharedPool: EnginePool | null = null;
+
+export function getEnginePool(): EnginePool {
+  if (!sharedPool) {
+    const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency ?? 4 : 4;
+    sharedPool = new EnginePool(Math.min(4, Math.max(2, cores - 1)));
+  }
+  return sharedPool;
+}

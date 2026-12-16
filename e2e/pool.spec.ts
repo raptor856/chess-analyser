@@ -1,0 +1,22 @@
+import { test, expect } from "@playwright/test";
+test("analyse parallèle + bouton +1 profondeur", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.goto("/analysis/");
+  await page.getByRole("button", { name: "Charger PGN" }).click();
+  const pgn = `[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0`;
+  await page.locator("textarea").fill(pgn);
+  await page.getByRole("button", { name: "Importer", exact: true }).click();
+  await page.waitForTimeout(1200);
+  await page.getByLabel("Profondeur").fill("10");
+  await page.getByLabel("Profondeur").blur();
+  await page.getByTestId("analyze-game").click();
+  await expect(page.getByTestId("status")).toContainText("Analyse terminée", { timeout: 120000 });
+  await expect(page.getByTestId("explanation")).toHaveCount(0);
+  const before = await page.getByTestId("power-panel").innerText();
+  console.log("PANEL BEFORE:", before.replace(/\n/g, " | "));
+  await page.getByTestId("power-plus-1").click();
+  await expect(page.getByTestId("status")).toContainText("Analyse terminée", { timeout: 120000 });
+  const after = await page.getByTestId("power-panel").innerText();
+  console.log("PANEL AFTER:", after.replace(/\n/g, " | "));
+  expect(after).toContain("11");
+});
