@@ -7,6 +7,8 @@ const NAV = [
   { href: "/players/", label: "Joueurs" },
   { href: "/stats/", label: "Statistiques" },
   { href: "/openings/", label: "Ouvertures" },
+  { href: "/position/", label: "Position" },
+  { href: "/settings/", label: "Paramètres" },
   { href: "/analysis/", label: "Analyse" },
 ];
 
