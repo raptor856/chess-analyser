@@ -152,9 +152,9 @@ export default function PlayersPage() {
     });
   }
 
-  async function importGames(ids: string[]) {
+  async function importGames(ids: string[]): Promise<number | null> {
     const chosen = games.filter((g) => ids.includes(g.sourceId));
-    if (chosen.length === 0) return;
+    if (chosen.length === 0) return null;
     setBusy(true); setStatus("Import en cours…");
     try {
       const res = await saveImportedGames(chosen.map((g) => ({
@@ -166,10 +166,21 @@ export default function PlayersPage() {
       const all = await db.games.toArray().then(normalizeGames);
       setStored(all);
       setImportedIds(new Set(all.map((x) => x.sourceId).filter(Boolean) as string[]));
+      const first = chosen[0];
+      const found = all.find((x) => x.sourceId === first.sourceId && x.source === first.source);
+      return found?.id ?? all[all.length - 1]?.id ?? null;
     } catch (e) {
       setStatus(`Erreur d'import : ${e instanceof Error ? e.message : String(e)}`);
       toast("error", "Erreur lors de l'import");
+      return null;
     } finally { setBusy(false); }
+  }
+
+  async function importAndAnalyze(id: string) {
+    const gameId = await importGames([id]);
+    if (gameId) {
+      window.location.href = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/analysis/?game=${gameId}&analyze=1`;
+    }
   }
 
   const filteredView = useMemo(() => {
@@ -302,7 +313,8 @@ export default function PlayersPage() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <input aria-label="Rechercher dans les parties" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher (adversaire, ouverture, date…)" className="rounded border border-[var(--border)] bg-[var(--bg2)] px-2 py-1 text-xs" />
               <Button variant="secondary" size="sm" onClick={() => setSelected(new Set(filteredView.map((g) => g.sourceId)))}>Tout sélectionner</Button>
-              <Button size="sm" disabled={busy || selected.size === 0} onClick={() => void importGames([...selected])}>Importer la sélection ({selected.size})</Button>
+              <Button size="sm" variant="secondary" disabled={busy || selected.size === 0} onClick={() => void importGames([...selected])}>Importer la sélection ({selected.size})</Button>
+              <Button size="sm" disabled={busy || selected.size === 0} onClick={() => void importAndAnalyze([...selected][0])}>Analyser la première</Button>
               <span className="text-xs text-[var(--fg2)]">{stored.length} partie(s) déjà en base</span>
             </div>
             <div className="overflow-x-auto">
@@ -334,9 +346,12 @@ export default function PlayersPage() {
                       <td className="p-1 text-xs">{g.timeClass ?? "—"}</td>
                       <td className="mono p-1 text-xs">{g.eco ?? "—"}</td>
                       <td className="p-1">
-                        {importedIds.has(g.sourceId)
-                          ? <span className="text-xs text-[var(--best)]">Importée</span>
-                          : <Button size="sm" variant="secondary" disabled={busy} onClick={() => void importGames([g.sourceId])}>Importer</Button>}
+                        <div className="flex items-center gap-1">
+                          {importedIds.has(g.sourceId)
+                            ? <span className="text-xs text-[var(--best)]">Importée</span>
+                            : <Button size="sm" variant="secondary" disabled={busy} onClick={() => void importGames([g.sourceId])}>Importer</Button>}
+                          <Button size="sm" disabled={busy} onClick={() => void importAndAnalyze(g.sourceId)} title="Importer puis analyser immédiatement">Analyser</Button>
+                        </div>
                       </td>
                     </tr>
                   ))}

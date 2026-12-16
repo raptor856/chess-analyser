@@ -101,6 +101,15 @@ async function analyzePosition(engine: Analyzer, fen: string, opts: AnalyzeParam
   return { bestMove: res.bestMove, lines: res.finalLines };
 }
 
+/**
+ * Per-position movetime so a full-game analysis fits in a wall-clock budget with parallel engines.
+ */
+export function budgetMovetime(totalPositions: number, workers: number, budgetMs = 40000): number {
+  const w = Math.max(1, workers);
+  const perPosition = Math.floor((budgetMs * 0.9 * w) / Math.max(1, totalPositions));
+  return Math.max(200, Math.min(8000, perPosition));
+}
+
 export function replayPgn(pgn: string) {
   const chess = new Chess();
   chess.loadPgn(pgn);

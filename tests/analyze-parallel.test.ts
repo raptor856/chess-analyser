@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeGame, type Analyzer } from "@/lib/analysis/analyzeGame";
+import { analyzeGame, budgetMovetime, type Analyzer } from "@/lib/analysis/analyzeGame";
 import type { EngineLine } from "@/lib/engine/uci";
 
 const PGN = `[Event "T"]\n[White "A"]\n[Black "B"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0`;
@@ -33,5 +33,15 @@ describe("analyzeGame parallel pool", () => {
     expect(fake.maxActive).toBeLessThanOrEqual(3);
     expect(res.whiteSummary).toBeDefined();
     expect(res.blackSummary).toBeDefined();
+  });
+});
+
+describe("budgetMovetime", () => {
+  it("keeps a full game inside roughly 40s across workers", () => {
+    const per = budgetMovetime(80, 3, 40000);
+    expect(per * 80 / 3).toBeLessThanOrEqual(40000);
+    expect(per).toBeGreaterThanOrEqual(200);
+    expect(budgetMovetime(10, 4, 40000)).toBeLessThanOrEqual(8000);
+    expect(budgetMovetime(500, 1, 40000)).toBe(200);
   });
 });

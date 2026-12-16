@@ -14,7 +14,7 @@ import { listGames, getGame, saveGames } from "@/lib/import/store";
 import { normalizeGames } from "@/lib/db/normalize";
 import { db, type StoredGame } from "@/lib/db";
 import {
-  analyzeGame, replayPgn, type GameAnalysis, type MoveAnalysis, type AnalyzeProgress,
+  analyzeGame, budgetMovetime, replayPgn, type GameAnalysis, type MoveAnalysis, type AnalyzeProgress,
 } from "@/lib/analysis/analyzeGame";
 import { CATEGORY_LABELS, type MoveCategory } from "@/lib/analysis/classify";
 import { getEngine, getEnginePool } from "@/lib/engine/worker";
@@ -112,7 +112,13 @@ export default function AnalysisPage() {
   }, []);
 
   useEffect(() => {
-    void refreshGames();
+    void refreshGames().then(async () => {
+      const qp = new URLSearchParams(window.location.search).get("game");
+      if (qp) {
+        const id = Number(qp);
+        if (Number.isFinite(id) && id > 0) await selectGame(id);
+      }
+    });
     const s = loadSettings();
     setDepth(s.depth);
     setMultiPV(s.multiPV);
@@ -219,6 +225,7 @@ export default function AnalysisPage() {
   useEffect(() => { autoDoneRef.current.clear(); }, [depth, multiPV]);
   // Analyse auto de la position courante (une seule fois par FEN, débounce)
   const autoDoneRef = useRef<Set<string>>(new Set());
+  const autoGameRunRef = useRef(false);
   const busyRef = useRef(false);
   busyRef.current = engineBusy || analyzingPos;
   useEffect(() => {
@@ -313,7 +320,9 @@ export default function AnalysisPage() {
     stopLive();
     setProgress({ done: 0, total: mainMoves.length, fen: mainFens[0], ratio: 0, etaMs: null });
     try {
-      const res = await analyzeGame(game.pgn, getEnginePool(), { depth: useDepth, multiPV, movetime: movetime ?? undefined }, {
+      const pool = getEnginePool();
+      const perPos = movetime ?? budgetMovetime(mainMoves.length + 1, pool.size ?? 1);
+      const res = await analyzeGame(game.pgn, pool, { depth: useDepth, multiPV, movetime: perPos }, {
         signal: ctrl.signal,
         onProgress: (p) => setProgress(p),
       });
@@ -337,6 +346,18 @@ export default function AnalysisPage() {
     }
   }
 
+  // Auto-start analysis when arriving from "Analyser" button (/analysis/?game=ID&analyze=1)
+  useEffect(() => {
+    if (autoGameRunRef.current) return;
+    if (!game || !replay || analysis) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("analyze") !== "1") return;
+    autoGameRunRef.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    void runGameAnalysis();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, replay, analysis]);
+
   function cancelAnalysis() {
     abort?.abort();
     getEngine().stop();
@@ -358,7 +379,9 @@ export default function AnalysisPage() {
         setStatus(`Analyse en lot (${done + 1}/${pending.length}) : ${g.white ?? "?"} vs ${g.black ?? "?"}`);
         let r;
         try { r = replayPgn(g.pgn); } catch { continue; }
-        const res = await analyzeGame(g.pgn, getEnginePool(), { depth, multiPV, movetime: movetime ?? undefined }, {
+        const pool = getEnginePool();
+        const perPos = movetime ?? budgetMovetime((r?.history.length ?? 0) + 1, pool.size ?? 1);
+        const res = await analyzeGame(g.pgn, pool, { depth, multiPV, movetime: perPos }, {
           signal: ctrl.signal,
           onProgress: (p) => setProgress({ ...p, ratio: (done + p.ratio) / pending.length }),
         });
@@ -652,7 +675,7 @@ export default function AnalysisPage() {
                   Analyser (prof. {depth})
                 </Button>
               </div>
-              <p className="mt-1 text-[10px] text-[var(--fg2)]">Analyse initiale rapide à 25, puis +1 à la demande pour renforcer les positions. Les résultats sont mis en cache.</p>
+              <p className="mt-1 text-[10px] text-[var(--fg2)]">Analyse initiale rapide à 25 (plafonnée à ~40 s par partie), puis +1 à la demande pour renforcer les positions. Les résultats sont mis en cache.</p>
             </div>
             <div className="rounded border border-[var(--border)] bg-[var(--panel)] p-2">
               <div className="mb-1 flex items-center justify-between">
