@@ -214,15 +214,19 @@ export default function AnalysisPage() {
     }
   }, [depth, multiPV, movetime, stopLive, toast]);
 
+  useEffect(() => { autoDoneRef.current.clear(); }, [depth, multiPV]);
   // Analyse auto de la position courante (une seule fois par FEN, débounce)
   const autoDoneRef = useRef<Set<string>>(new Set());
+  const busyRef = useRef(false);
+  busyRef.current = engineBusy || analyzingPos;
   useEffect(() => {
     if (autoTimer.current) clearTimeout(autoTimer.current);
     if (!autoAnalyze || !currentFen || currentMove || abort) return;
-    if (autoDoneRef.current.has(`${currentFen}|${depth}|${multiPV}`)) return;
+    const key = `${currentFen}|${depth}|${multiPV}`;
+    if (autoDoneRef.current.has(key)) return;
     autoTimer.current = setTimeout(() => {
-      if (engineBusy || analyzingPos) return;
-      autoDoneRef.current.add(`${currentFen}|${depth}|${multiPV}`);
+      if (busyRef.current) return;
+      autoDoneRef.current.add(key);
       void runLiveAnalysis(currentFen);
     }, 350);
     return () => { if (autoTimer.current) clearTimeout(autoTimer.current); };
@@ -294,6 +298,10 @@ export default function AnalysisPage() {
 
   async function runGameAnalysis() {
     if (!game || !replay) return;
+    if (depth > 20 && !movetime) {
+      const ok = typeof window !== "undefined" ? window.confirm(`Profondeur ${depth} sans limite de temps : Stockfish mono-thread peut prendre plusieurs minutes à heures sur une partie entière. Continuer ?`) : true;
+      if (!ok) return;
+    }
     const ctrl = new AbortController();
     setAbort(ctrl);
     setAnalysis(null);
@@ -392,35 +400,53 @@ export default function AnalysisPage() {
     await refreshGames();
   }
 
-  function exploreMove(uci: string, baseFen: string, parentId: string, scoreText: string, pvSan: string[], dep: number) {
-    if (!baseFen || !uci || uci.length < 4) return;
-    try {
-      const c = new Chess(baseFen);
-      const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as never });
-      if (!m) return;
-      const id = `v-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const node: VariantNode = {
-        id, parentId: parentId === "main" ? null : parentId, uci, parentFen: baseFen, fen: c.fen(),
-        san: m.san, scoreText, pvSan, depth: dep,
-      };
-      setVariants((prev) => [...prev, node]);
-      setActiveVariantId(id);
-      setVariantPly(0);
-      setVariantAutoplay(true);
-    } catch { /* coup illégal */ }
+  /** Explore a full line: creates a chain of variant nodes so clicking/playing replays it move by move. */
+  function exploreLine(baseFen: string, pvUci: string[], scoreText: string, dep: number, parentId = "main") {
+    if (!baseFen || pvUci.length === 0) return;
+    let fen = baseFen;
+    let parent = parentId;
+    const created: VariantNode[] = [];
+    const sanAll = pvToSan(baseFen, pvUci);
+    for (let i = 0; i < pvUci.length; i++) {
+      const uci = pvUci[i];
+      if (!uci || uci.length < 4) break;
+      try {
+        const c = new Chess(fen);
+        const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] as never });
+        if (!m) break;
+        const id = `v-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`;
+        const node: VariantNode = {
+          id, parentId: parent === "main" ? null : parent, uci, parentFen: fen, fen: c.fen(),
+          san: m.san, scoreText, pvSan: sanAll.slice(i + 1), depth: dep,
+        };
+        created.push(node);
+        fen = c.fen();
+        parent = id;
+      } catch { break; }
+    }
+    if (created.length === 0) return;
+    setVariants((prev) => [...prev, ...created]);
+    setActiveVariantId(created[created.length - 1].id);
+    setVariantPly(0);
+    setVariantAutoplay(true);
+  }
+
+  function exploreMove(uci: string, baseFen: string, parentId: string, scoreText: string, _pvSan: string[], dep: number) {
+    if (!baseFen || !uci) return;
+    exploreLine(baseFen, [uci], scoreText, dep, parentId);
   }
 
   function explorePv(fen: string, pv: string[], scoreText: string, dep: number) {
     if (pv.length === 0 || !fen) return;
     const parentId = inVariant
-      ? (variantPlyClamped === variantPath.length ? activeVariantId : variantPath[variantPlyClamped - 1]?.id ?? "main")
+      ? (variantPlyClamped === variantPath.length ? activeVariantId : variantPath[Math.max(0, variantPlyClamped - 1)]?.id ?? "main")
       : "main";
-    exploreMove(pv[0], fen, parentId, scoreText, pvToSan(fen, pv), dep);
+    exploreLine(fen, pv.slice(0, 10), scoreText, dep, parentId);
   }
 
   function exploreBestAlternative() {
     if (!currentMove?.bestMove) return;
-    exploreMove(currentMove.bestMove, currentMove.fenBefore, "main", formatScore(currentMove.evalBefore), [], currentMove.depth);
+    exploreLine(currentMove.fenBefore, currentMove.pv.length ? currentMove.pv.slice(0, 10) : [currentMove.bestMove], formatScore(currentMove.evalBefore), currentMove.depth, "main");
   }
 
   const arrows: Arrow[] = useMemo(() => {
@@ -663,7 +689,7 @@ export default function AnalysisPage() {
                 {currentMove.bestMove && (
                   <div className="mt-2 text-xs">
                     Meilleur coup :{" "}
-                    <button className="mono font-semibold hover:text-[var(--accent)]" title="Explorer ce coup en variante" onClick={exploreBestAlternative}>
+                    <button className="mono font-semibold hover:text-[var(--accent)]" title="Jouer cette variante" onClick={exploreBestAlternative}>
                       {currentMove.explanation.bestSan ?? currentMove.bestMove}
                     </button>
                   </div>
@@ -680,7 +706,7 @@ export default function AnalysisPage() {
                 <Section title="Meilleure alternative">
                   <div className="text-xs">
                     {currentMove.bestMove ? (
-                      <button className="mono font-semibold hover:text-[var(--accent)]" title="Afficher ce coup dans une variante" onClick={exploreBestAlternative}>
+                      <button className="mono font-semibold hover:text-[var(--accent)]" title="Jouer cette variante" onClick={exploreBestAlternative}>
                         {currentMove.explanation.bestSan ?? currentMove.bestMove}
                       </button>
                     ) : "—"}
@@ -697,7 +723,7 @@ export default function AnalysisPage() {
                   <Section title="Variantes alternatives">
                     {currentMove.alternatives.map((a) => (
                       <button key={a.multipv} className="mono block w-full text-left text-xs text-[var(--fg2)] hover:text-[var(--fg)]"
-                        onClick={() => exploreMove(a.pv[0], currentMove.fenBefore, "main", formatScore(a.score), pvToSan(currentMove.fenBefore, a.pv), currentMove.depth)}>
+                        onClick={() => exploreLine(currentMove.fenBefore, a.pv.slice(0, 10), formatScore(a.score), currentMove.depth, "main")}>
                         {a.multipv}. {formatScore(a.score)} {pvToSan(currentMove.fenBefore, a.pv).map((s) => formatSan(s, lang)).join(" ")}
                       </button>
                     ))}
@@ -734,7 +760,12 @@ export default function AnalysisPage() {
                   <Button size="sm" variant="ghost" onClick={() => { setVariants([]); exitVariant(); }}>Tout effacer</Button>
                 </div>
                 <VariantTree variants={variants} activeId={activeVariantId} lang={lang}
-                  onSelect={(v) => { setActiveVariantId(v.id); setVariantPly(0); setVariantAutoplay(true); }} />
+                  onSelect={(v) => {
+                    // Play the whole branch leading to v, stopping at v
+                    setActiveVariantId(v.id);
+                    setVariantPly(0);
+                    setVariantAutoplay(true);
+                  }} />
               </div>
             )}
           </aside>
